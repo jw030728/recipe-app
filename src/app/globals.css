@@ -753,6 +753,64 @@ input {
   display: flex;
   gap: 9px;
 }
+.ingredient-autocomplete {
+  flex: 1;
+  min-width: 0;
+  position: relative;
+}
+.ingredient-suggestions {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  z-index: 10;
+  border: 1px solid #d6dfcb;
+  border-radius: 10px;
+  background: #fffefa;
+  box-shadow: 0 8px 25px #29362b1a;
+  overflow: hidden;
+}
+.ingredient-suggestions [role="listbox"] {
+  max-height: 252px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.ingredient-suggestions [role="option"] {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 48px;
+  padding: 12px;
+  border: 0;
+  border-bottom: 1px solid #eef0e6;
+  background: transparent;
+  color: var(--green);
+  text-align: left;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.ingredient-suggestions [role="option"] > svg {
+  flex-shrink: 0;
+}
+.ingredient-suggestions [role="option"]:last-child {
+  border-bottom: 0;
+}
+.ingredient-suggestions [role="option"]:hover,
+.ingredient-suggestions [role="option"][aria-selected="true"] {
+  background: #edf2e5;
+}
+.ingredient-aliases {
+  color: #6f7a63;
+  font-size: 11px;
+}
+.ingredient-no-results {
+  margin: 0;
+  padding: 13px;
+  color: #737b68;
+  font-size: 11px;
+  line-height: 1.8;
+}
 .input-row input {
   flex: 1;
   border: 1px solid #dfe4d7;

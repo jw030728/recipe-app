@@ -1,7 +1,35 @@
 import { describe, expect, it } from "vitest";
-import { addIngredient, isPantry, MAX_PANTRY_ITEMS } from "./domain";
+import {
+  addIngredient as addWithDictionary,
+  isPantry,
+  MAX_PANTRY_ITEMS,
+} from "./domain";
+
+import { createIngredientDictionary } from "../ingredients/dictionary";
+import { localIngredients } from "../ingredients/data/local-ingredients";
+const dictionary = createIngredientDictionary(localIngredients);
+const addIngredient = (current: string[], input: string) =>
+  addWithDictionary(current, input, dictionary);
 
 describe("재료 입력", () => {
+  it("동의어로 입력해도 표준 명칭으로 등록하고 양방향 중복을 막는다", () => {
+    expect(addIngredient([], "계란").items).toEqual(["달걀"]);
+    expect(addIngredient([], "돈육").items).toEqual(["돼지고기"]);
+    for (const [stored, input] of [
+      ["달걀", "계란"],
+      ["계란", "달걀"],
+      ["돼지고기", "돈육"],
+      ["돈육", "돼지고기"],
+    ]) {
+      expect(addIngredient([stored], input).error).toContain("이미 냉장고");
+    }
+  });
+  it("사전 밖의 재료를 직접 입력하는 기존 동작을 유지한다", () => {
+    expect(addIngredient(["계란", "달걀"], "직접 기른 허브").items).toEqual([
+      "달걀",
+      "직접 기른 허브",
+    ]);
+  });
   it("공백을 제거하고 원본을 수정하지 않는다", () => {
     const current = ["달걀"];
     expect(addIngredient(current, " 토마토 ")).toEqual({

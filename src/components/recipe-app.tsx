@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowDownWideNarrow,
   ArrowRight,
@@ -32,6 +32,15 @@ import {
 import type { Recipe, RecipeCategory } from "@/features/recipes/types";
 import { useLocalStorage } from "@/lib/use-local-storage";
 import { DishIllustration } from "./dish-illustration";
+import { IngredientAutocomplete } from "./ingredient-autocomplete";
+import {
+  canonicalizeIngredientNames,
+  createIngredientDictionary,
+} from "@/features/ingredients/dictionary";
+import type {
+  Ingredient,
+  IngredientDictionary,
+} from "@/features/ingredients/types";
 
 type View = "home" | "pantry" | "saved";
 const categories: (RecipeCategory | "전체")[] = [
@@ -46,7 +55,21 @@ const isSavedIds = (value: unknown): value is string[] =>
   value.every((id) => typeof id === "string");
 const emptySaved: string[] = [];
 
-export function RecipeApp({ recipes }: { recipes: Recipe[] }) {
+export function RecipeApp({
+  recipes,
+  ingredients,
+}: {
+  recipes: Recipe[];
+  ingredients: Ingredient[];
+}) {
+  const dictionary = useMemo(
+    () => createIngredientDictionary(ingredients),
+    [ingredients],
+  );
+  const restorePantry = useCallback(
+    (values: string[]) => canonicalizeIngredientNames(values, dictionary),
+    [dictionary],
+  );
   const [view, setView] = useState<View>("home");
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<RecipeCategory | "전체">("전체");
@@ -55,16 +78,21 @@ export function RecipeApp({ recipes }: { recipes: Recipe[] }) {
   const [ingredient, setIngredient] = useState("");
   const [formError, setFormError] = useState("");
   const [notice, setNotice] = useState("");
-  const pantry = useLocalStorage("hankki:pantry:v1", initialPantry, isPantry);
+  const pantry = useLocalStorage(
+    "hankki:pantry:v1",
+    initialPantry,
+    isPantry,
+    restorePantry,
+  );
   const saved = useLocalStorage("hankki:saved:v1", emptySaved, isSavedIds);
 
   const source =
     view === "saved"
       ? recipes.filter((recipe) => saved.value.includes(recipe.id))
       : recipes;
-  const filtered = filterRecipes(source, query, category);
+  const filtered = filterRecipes(source, query, category, dictionary);
   const visible = recommended
-    ? recommendRecipes(filtered, pantry.value)
+    ? recommendRecipes(filtered, pantry.value, dictionary)
     : filtered;
 
   function navigate(next: View) {
@@ -90,7 +118,7 @@ export function RecipeApp({ recipes }: { recipes: Recipe[] }) {
 
   function submitIngredient(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const result = addIngredient(pantry.value, ingredient);
+    const result = addIngredient(pantry.value, ingredient, dictionary);
     setFormError(result.error ?? "");
     if (!result.error) {
       pantry.update(result.items);
@@ -257,19 +285,14 @@ export function RecipeApp({ recipes }: { recipes: Recipe[] }) {
                 <form onSubmit={submitIngredient} className="ingredient-form">
                   <label htmlFor="ingredient">재료 추가</label>
                   <div className="input-row">
-                    <input
-                      id="ingredient"
+                    <IngredientAutocomplete
                       value={ingredient}
-                      onChange={(event) => {
-                        setIngredient(event.target.value);
+                      onChange={(value) => {
+                        setIngredient(value);
                         setFormError("");
                       }}
-                      placeholder="예: 토마토"
-                      maxLength={20}
-                      aria-invalid={!!formError}
-                      aria-describedby={
-                        formError ? "ingredient-error" : "ingredient-hint"
-                      }
+                      dictionary={dictionary}
+                      error={!!formError}
                     />
                     <button
                       type="submit"
@@ -280,7 +303,8 @@ export function RecipeApp({ recipes }: { recipes: Recipe[] }) {
                     </button>
                   </div>
                   <p id="ingredient-hint" className="form-hint">
-                    수량 없이 재료 이름만 입력해 주세요. 최대 20자
+                    수량 없이 이름만 입력해 주세요. 추천을 선택한 뒤 추가를
+                    눌러요. 최대 20자
                   </p>
                   {formError && (
                     <p
@@ -428,13 +452,15 @@ export function RecipeApp({ recipes }: { recipes: Recipe[] }) {
                   <RecipeCard
                     key={recipe.id}
                     recipe={recipe}
+                    dictionary={dictionary}
                     saved={saved.value.includes(recipe.id)}
                     ready={saved.ready}
                     onSave={() => toggleSave(recipe)}
                     onOpen={() => setSelected(recipe)}
                     matchedCount={
                       recommended
-                        ? matchIngredients(recipe, pantry.value).matched.length
+                        ? matchIngredients(recipe, pantry.value, dictionary)
+                            .matched.length
                         : undefined
                     }
                   />
@@ -479,6 +505,7 @@ export function RecipeApp({ recipes }: { recipes: Recipe[] }) {
       {selected && (
         <RecipeDialog
           recipe={selected}
+          dictionary={dictionary}
           pantry={pantry.value}
           saved={saved.value.includes(selected.id)}
           ready={saved.ready}
@@ -497,6 +524,7 @@ function RecipeCard({
   onSave,
   onOpen,
   matchedCount,
+  dictionary,
 }: {
   recipe: Recipe;
   saved: boolean;
@@ -504,7 +532,12 @@ function RecipeCard({
   onSave: () => void;
   onOpen: () => void;
   matchedCount?: number;
+  dictionary: IngredientDictionary;
 }) {
+  const ingredientNames = canonicalizeIngredientNames(
+    recipe.ingredients,
+    dictionary,
+  );
   return (
     <article className="recipe-card">
       <div className="card-visual" style={{ backgroundColor: recipe.color }}>
@@ -545,10 +578,10 @@ function RecipeCard({
           {matchedCount !== undefined ? (
             <span className="match-badge">
               <Check size={13} />
-              재료 {matchedCount}/{recipe.ingredients.length}개
+              재료 {matchedCount}/{ingredientNames.length}개
             </span>
           ) : (
-            <span>{recipe.ingredients.slice(0, 3).join(" · ")}</span>
+            <span>{ingredientNames.slice(0, 3).join(" · ")}</span>
           )}
         </div>
       </div>
@@ -558,6 +591,7 @@ function RecipeCard({
 
 function RecipeDialog({
   recipe,
+  dictionary,
   pantry,
   saved,
   ready,
@@ -565,6 +599,7 @@ function RecipeDialog({
   onClose,
 }: {
   recipe: Recipe;
+  dictionary: IngredientDictionary;
   pantry: string[];
   saved: boolean;
   ready: boolean;
@@ -572,7 +607,11 @@ function RecipeDialog({
   onClose: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
-  const { matched } = matchIngredients(recipe, pantry);
+  const { matched } = matchIngredients(recipe, pantry, dictionary);
+  const ingredientNames = canonicalizeIngredientNames(
+    recipe.ingredients,
+    dictionary,
+  );
   useEffect(() => {
     const dialog = ref.current;
     dialog?.showModal();
@@ -638,7 +677,7 @@ function RecipeDialog({
             확인해 주세요.
           </p>
           <div className="detail-ingredients">
-            {recipe.ingredients.map((name) => (
+            {ingredientNames.map((name) => (
               <span
                 key={name}
                 className={matched.includes(name) ? "available" : ""}
