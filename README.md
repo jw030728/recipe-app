@@ -1,1 +1,128 @@
 # recipe-app
+
+## 한끼 · recipe-app
+
+내 냉장고 재료로 오늘의 한 끼를 찾는 모바일 중심 반응형 웹앱입니다. Next.js App Router, React, TypeScript, Tailwind CSS를 사용합니다. Supabase SDK와 선택적 클라이언트 팩토리는 준비되어 있지만, 현재 화면은 **로컬 샘플 데이터로만 동작**합니다.
+
+## 현재 구현
+
+- 샘플 레시피 6개, 제목·재료 검색, 종류 필터, 상세 조리 순서
+- 레시피 저장·해제 및 저장 목록
+- 내 냉장고 재료 추가·삭제, 중복·길이·최대 개수 검증
+- 보유 재료 일치율에 따른 샘플 추천, 동률이면 조리 시간이 짧은 순서
+- 모바일 하단 메뉴, 데스크톱 상단 메뉴, 44px 이상 주요 터치 영역
+- 키보드 포커스 표시, 본문 바로가기, 접근 가능한 상세 다이얼로그
+- 브라우저 localStorage에 저장 목록·재료 유지, 저장소 차단 시 메모리에서 동작
+
+**실제 AI API, Supabase 프로젝트, 로그인, 결제, 유료 서비스는 연결하지 않았습니다.** 추천은 AI가 아닌 재료 이름의 정확한 일치 비교입니다. 수량·유통기한·재료 동의어는 아직 관리하지 않습니다. 최초 재료 3개는 데모용이며, 저장 내용은 현재 브라우저에만 유지됩니다. 모바일 네이티브 앱, PWA, 오프라인 캐시는 아직 구현하지 않았습니다.
+
+## 개발 환경과 실행
+
+- Node.js 24 LTS 권장 (`.nvmrc`), 지원 범위 `>=22.12.0 <25`
+- npm 사용, `package-lock.json`으로 의존성 버전 고정
+- Next.js 16.4.6, React 19.3.1, Tailwind CSS 4
+
+ESLint는 현재 Next.js 설정에 포함된 플러그인들의 peer dependency 호환 범위에 맞춰 9.x를 사용합니다. 플러그인들이 ESLint 10을 지원하면 함께 올려야 합니다. 설치 시 ESLint 9 지원 종료 안내가 표시될 수 있습니다.
+
+```bash
+# 프로젝트 루트에서 실행
+nvm use  # nvm을 사용하는 경우
+npm ci
+npm run dev
+```
+
+기본 주소는 `http://localhost:3000`입니다. 샘플 모드에는 환경 변수나 API 키가 필요하지 않습니다. Codex Cloud에서는 실행 환경이 제공하는 포트 미리보기/전달 주소로 접속합니다. 휴대폰에서 `localhost`는 휴대폰 자신을 가리키므로, 외부에서 접근 가능한 개발 서버 주소를 사용해야 합니다.
+
+Cloud에서 기본 npm 캐시 경로에 쓸 수 없다면 홈 디렉터리나 권한 설정을 바꾸지 말고 작업 공간의 캐시를 사용하세요.
+
+```bash
+npm --cache /workspace/work/npm-cache ci
+```
+
+선택적 환경 변수 템플릿:
+
+```bash
+cp .env.example .env.local
+```
+
+`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`는 향후 본인 Supabase 프로젝트 연동 시 설정합니다. 현재는 비워두세요. 값을 설정하는 것만으로 화면이 Supabase로 전환되지는 않습니다. `src/lib/supabase/browser.ts`는 현재 UI에서 호출하지 않습니다. Supabase service_role 키나 AI API 키는 브라우저에 공개되는 `NEXT_PUBLIC_*` 변수에 넣지 마세요. `.env.local`은 Git에서 제외됩니다.
+
+프로덕션 실행:
+
+```bash
+npm run build
+npm run start
+```
+
+## 폴더 구조
+
+```text
+recipe-app/
+├── .github/workflows/ci.yml     # 린트·타입·단위 테스트·빌드·E2E
+├── docs/architecture.md        # 계층별 책임과 모바일 확장 방향
+├── src/
+│   ├── app/                    # Next.js 라우트, 메타데이터, 전역 스타일
+│   │   ├── page.tsx            # Repository를 통해 샘플 레시피 로드
+│   │   ├── layout.tsx
+│   │   └── globals.css
+│   ├── components/             # React 화면과 SVG 일러스트
+│   │   ├── recipe-app.tsx      # 탐색·내 냉장고·저장 화면 및 상세
+│   │   └── dish-illustration.tsx
+│   ├── features/
+│   │   ├── recipes/
+│   │   │   ├── types.ts        # Recipe, RecipeRepository 계약
+│   │   │   ├── domain.ts       # 검색·재료 비교·추천: 순수 TypeScript
+│   │   │   ├── repository.ts   # 현재 샘플 데이터 구현
+│   │   │   └── data/recipes.ts
+│   │   └── pantry/domain.ts    # 재료 입력 검증과 초기 데모 재료
+│   └── lib/
+│       ├── use-local-storage.ts
+│       └── supabase/browser.ts # 미연결 상태의 선택적 팩토리
+├── supabase/README.md          # 실제 DB 연결 전 준비할 항목
+├── tests/e2e/                  # Playwright 모바일·데스크톱 흐름 검증
+├── .env.example
+├── .nvmrc
+├── package.json
+└── package-lock.json
+```
+
+현재 URL은 `/` 하나이며 하위 화면은 클라이언트 상태로 전환합니다. 기능이 커지면 `app/recipes/[id]`, `app/pantry`, `app/saved`로 분리해 직접 링크와 뒤로가기를 지원할 예정입니다. 비즈니스 타입과 순수 함수는 DOM·React·Next.js에 의존하지 않으므로 향후 공용 패키지로 추출할 수 있습니다. 지금 단계에서는 웹앱 하나만 유지하며 불필요한 모노레포 설정은 추가하지 않았습니다.
+
+## 검사와 테스트
+
+```bash
+npm run lint       # ESLint, 경고도 실패 처리
+npm run typecheck  # TypeScript strict 검사
+npm test           # Vitest 단위 테스트
+npm run build      # 실제 프로덕션 빌드
+npm run check      # 위 검사들을 순서대로 실행
+npm run format     # Prettier로 코드 정리
+npm run format:check
+
+# E2E: 먼저 프로덕션 빌드 필요
+npx playwright install chromium
+npm run test:e2e
+```
+
+설치된 Chromium을 쓰는 Cloud 환경에서는 별도 브라우저 다운로드 대신 다음 명령을 사용할 수 있습니다.
+
+```bash
+PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium npm run test:e2e
+```
+
+Playwright는 `npm run start`를 자동 실행합니다. 로컬에서 3000번 포트가 이미 열려 있으면 해당 서버를 재사용하므로 검증할 프로젝트인지 확인하세요. CI에서는 항상 새 서버를 실행합니다. 실패 시 `test-results/`에 추적 정보가 남습니다.
+
+단위 테스트는 검색·한글 정규화·재료 일치율·정렬·입력 검증을 다룹니다. E2E는 Chromium의 모바일/데스크톱 프로필에서 검색, 저장 유지, 재료 관리, 추천, 상세 다이얼로그, 손상된 저장값과 저장소 차단을 확인합니다. 화면 폭 320·375·430·768·1280px에서 가로 넘침도 검사합니다. iOS Safari와 실제 Android/iPhone 기기 테스트는 별도로 필요합니다.
+
+GitHub Actions 설정은 포함되어 있지만 원격 저장소에 반영하고 실행하기 전에는 CI 성공을 의미하지 않습니다.
+
+## 다음 개발 단계
+
+1. 초기 구현 브랜치/PR 검토·병합, GitHub Actions 실행 확인
+2. Supabase 로컬 개발·마이그레이션, 사용자 인증, 사용자별 RLS 정책과 정책 테스트
+3. 레시피·재료 CRUD와 사용자별 저장 목록 연동, 수량·유통기한·재료명 표준화
+4. 상세 라우트 분리, 오류·로딩 화면, 실제 기기와 Safari 접근성 검증
+5. AI 추천 인터페이스 설계 후 서버 전용 API 구현, 입력 검증·사용량 제한·비용 제한 적용
+6. PWA 또는 Capacitor/Expo 방식을 요구사항에 맞게 선택하고 공용 도메인 패키지 추출
+
+Next.js의 서버 기능을 그대로 네이티브 앱에 포함할 수 있는 것은 아닙니다. Capacitor는 웹 빌드 방식과 API 분리를 검토해야 하며, Expo/React Native를 선택하면 화면 컴포넌트는 새로 구현하고 타입·도메인 로직·API 계약을 공유합니다.
