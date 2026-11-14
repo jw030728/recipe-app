@@ -1,8 +1,8 @@
 # Next.js + Capacitor + Supabase 모바일 앱 구조 분석
 
-분석 기준일: 2026-11-14 (Asia/Seoul)  
-대상 저장소: `jw030728/recipe-app`  
-기준 리비전: `main`의 `5e89a5c6a3416111371d82451d8cd258eb2ecb3e`
+- 분석 기준일: 2026-11-14 (Asia/Seoul)
+- 대상 저장소: `jw030728/recipe-app`
+- 기준 리비전: `main`의 `5e89a5c6a3416111371d82451d8cd258eb2ecb3e`
 
 ## 1. 권장 방향과 분석 범위
 
