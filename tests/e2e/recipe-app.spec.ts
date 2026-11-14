@@ -74,7 +74,7 @@ test("저장한 레시피가 새로고침 후에도 유지되고 해제할 수 �
 test("재료를 추가/검증/삭제하고 저장값을 복원한다", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "내 냉장고", exact: true }).click();
-  const input = page.getByRole("textbox", { name: "재료 추가" });
+  const input = page.getByRole("combobox", { name: "재료 추가" });
   const add = page.getByRole("button", { name: "추가", exact: true });
   await add.click();
   await expect(page.getByRole("main").getByRole("alert")).toContainText(
@@ -100,7 +100,7 @@ test("내 재료의 변경이 샘플 추천 순서에 반영된다", async ({ pa
   await page.goto("/");
   await page.getByRole("button", { name: "내 냉장고", exact: true }).click();
   for (const name of ["밥", "간장"]) {
-    await page.getByRole("textbox", { name: "재료 추가" }).fill(name);
+    await page.getByRole("combobox", { name: "재료 추가" }).fill(name);
     await page.getByRole("button", { name: "추가", exact: true }).click();
   }
   await page.getByRole("button", { name: "내 재료로 레시피 찾기" }).click();
