@@ -2,7 +2,7 @@
 
 ## 한끼 · recipe-app
 
-내 냉장고 재료로 오늘의 한 끼를 찾는 모바일 중심 반응형 웹앱입니다. Next.js App Router, React, TypeScript, Tailwind CSS를 사용합니다. Supabase SDK와 선택적 클라이언트 팩토리는 준비되어 있지만, 현재 화면은 **로컬 샘플 데이터로만 동작**합니다.
+내 냉장고 재료로 오늘의 한 끼를 찾는 모바일 중심 반응형 웹앱입니다. Next.js App Router, React, TypeScript, Tailwind CSS를 사용합니다. Supabase의 브라우저·서버 클라이언트와 개발용 연결 검사를 제공하며, 현재 화면은 **로컬 샘플 데이터로만 동작**합니다.
 
 ## 현재 구현
 
@@ -18,7 +18,7 @@
 - 키보드 포커스 표시, 본문 바로가기, 접근 가능한 상세 다이얼로그
 - 브라우저 localStorage에 저장 목록·재료 유지, 저장소 차단 시 메모리에서 동작
 
-**실제 AI API, Supabase 프로젝트, 로그인, 결제, 유료 서비스는 연결하지 않았습니다.** 레시피 추천은 AI가 아닌 표준 재료 이름의 일치 비교입니다. 로컬 사전 36개 식재료의 표준 명칭·동의어를 관리하며, 냉장고의 수량·유통기한은 아직 관리하지 않습니다. 사전에 없는 재료도 직접 추가할 수 있습니다. 최초 재료 3개는 데모용이며, 저장 내용은 현재 브라우저에만 유지됩니다. 모바일 네이티브 앱, PWA, 오프라인 캐시는 아직 구현하지 않았습니다.
+**AI API, 로그인, 결제, 유료 서비스와 화면의 DB 저장은 구현하지 않았습니다.** Supabase는 기본 클라이언트 구성과 읽기 전용 API 연결 검사까지만 제공합니다. 레시피 추천은 AI가 아닌 표준 재료 이름의 일치 비교입니다. 로컬 사전 36개 식재료의 표준 명칭·동의어를 관리하며, 냉장고의 수량·유통기한은 아직 관리하지 않습니다. 사전에 없는 재료도 직접 추가할 수 있습니다. 최초 재료 3개는 데모용이며, 저장 내용은 현재 브라우저에만 유지됩니다. 모바일 네이티브 앱, PWA, 오프라인 캐시는 아직 구현하지 않았습니다.
 
 레시피의 분량은 표시된 전체 인분 기준입니다. Maangchi·Barilla·Good Food 등 원문 자료를 바탕으로 편집했으며 직접 조리해 실측 검증한 조합은 아닙니다. 출처의 총 참고 시간은 준비·추가 과정의 포함 범위와 함께 표시하고, 단계 시간 미기재 시 임의의 숫자를 만들지 않습니다. 자세한 계량 근거와 Supabase용 데이터 대응은 [조리 자료 문서](docs/recipe-content-sources.md)를 참고하세요.
 
@@ -51,7 +51,7 @@ npm --cache /workspace/work/npm-cache ci
 cp .env.example .env.local
 ```
 
-`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`는 향후 본인 Supabase 프로젝트 연동 시 설정합니다. 현재는 비워두세요. 값을 설정하는 것만으로 화면이 Supabase로 전환되지는 않습니다. `src/lib/supabase/browser.ts`는 현재 UI에서 호출하지 않습니다. Supabase service_role 키나 AI API 키는 브라우저에 공개되는 `NEXT_PUBLIC_*` 변수에 넣지 마세요. `.env.local`은 Git에서 제외됩니다.
+`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`에 본인 프로젝트의 공개 값을 설정하면 `npm run check:supabase`로 실제 API 응답을 검사할 수 있습니다. Vercel 변수는 Codex/로컬에 자동 전달되지 않습니다. 화면은 기존 로컬 데이터를 계속 사용하고 클라이언트는 호출 시 설정 오류를 명확히 안내합니다. Secret key, service_role key, DB 비밀번호는 사용하지 않습니다. `.env.local`은 Git에서 제외됩니다. [브라우저·서버 구분, 연결 검사와 인증 준비](supabase/README.md)를 참고하세요.
 
 프로덕션 실행:
 
@@ -87,8 +87,9 @@ recipe-app/
 │   │   └── pantry/domain.ts    # 재료 입력 검증과 초기 데모 재료
 │   └── lib/
 │       ├── use-local-storage.ts
-│       └── supabase/browser.ts # 미연결 상태의 선택적 팩토리
-├── supabase/README.md          # 실제 DB 연결 전 준비할 항목
+│       └── supabase/           # 환경 검증·브라우저/서버 클라이언트·연결 검사
+├── scripts/check-supabase.mjs  # 읽기 전용 원격 연결 검사 CLI
+├── supabase/README.md          # 환경 설정·검사 범위·다음 인증 단계
 ├── tests/e2e/                  # Playwright 모바일·데스크톱 흐름 검증
 ├── .env.example
 ├── .nvmrc
@@ -106,6 +107,7 @@ npm run typecheck  # TypeScript strict 검사
 npm test           # Vitest 단위 테스트
 npm run build      # 실제 프로덕션 빌드
 npm run check      # 위 검사들을 순서대로 실행
+npm run check:supabase # 공개 환경 변수를 사용한 별도 실제 API 연결 검사
 npm run format     # Prettier로 코드 정리
 npm run format:check
 
@@ -122,14 +124,16 @@ PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium npm run test:e2e
 
 Playwright는 `npm run start`를 자동 실행합니다. 로컬에서 3000번 포트가 이미 열려 있으면 해당 서버를 재사용하므로 검증할 프로젝트인지 확인하세요. CI에서는 항상 새 서버를 실행합니다. 실패 시 `test-results/`에 추적 정보가 남습니다.
 
-단위 테스트는 검색·한글 정규화·재료 일치율·정렬·입력 검증과 정량·출처·단계 참조·시간 데이터 계약을 다룹니다. E2E는 Chromium의 모바일/데스크톱 프로필에서 검색, 저장 유지, 재료 관리, 추천, 상세 다이얼로그, 6개 레시피 정량·조리 카드·출처, 손상된 저장값과 저장소 차단을 확인합니다. 화면 폭 320·375·430·768·1280px에서 가로 넘침도 검사합니다. iOS Safari와 실제 Android/iPhone 기기 테스트는 별도로 필요합니다.
+Supabase 단위 테스트는 환경 변수 누락·잘못된 키 거부·서버 요청 격리와 연결 검사 응답·실패 처리를 다룹니다. 원격 연결 검사는 별도 명령으로 실행하며 빌드 성공과 구분합니다.
+
+기존 기능의 단위 테스트는 검색·한글 정규화·재료 일치율·정렬·입력 검증과 정량·출처·단계 참조·시간 데이터 계약을 다룹니다. E2E는 Chromium의 모바일/데스크톱 프로필에서 검색, 저장 유지, 재료 관리, 추천, 상세 다이얼로그, 6개 레시피 정량·조리 카드·출처, 손상된 저장값과 저장소 차단을 확인합니다. 화면 폭 320·375·430·768·1280px에서 가로 넘침도 검사합니다. iOS Safari와 실제 Android/iPhone 기기 테스트는 별도로 필요합니다.
 
 GitHub Actions 설정은 포함되어 있지만 원격 저장소에 반영하고 실행하기 전에는 CI 성공을 의미하지 않습니다.
 
 ## 다음 개발 단계
 
-1. 초기 구현 브랜치/PR 검토·병합, GitHub Actions 실행 확인
-2. Supabase 로컬 개발·마이그레이션, 사용자 인증, 사용자별 RLS 정책과 정책 테스트
+1. Supabase 기본 연결 PR 검토·병합, GitHub Actions와 Vercel 배포 확인
+2. 회원가입·로그인, 쿠키 세션, 사용자 데이터 스키마·마이그레이션·RLS 정책과 테스트 설계 후 개인 맞춤 설정 구현
 3. 레시피·재료 CRUD와 사용자별 저장 목록 연동, 수량·유통기한, 식재료 사전의 Supabase Repository 연동
 4. 상세 라우트 분리, 오류·로딩 화면, 실제 기기와 Safari 접근성 검증
 5. AI 추천 인터페이스 설계 후 서버 전용 API 구현, 입력 검증·사용량 제한·비용 제한 적용
