@@ -1,10 +1,20 @@
-import { createClient } from "@supabase/supabase-js";
+"use client";
 
-// 현재 화면에서는 호출하지 않습니다. 키가 없으면 샘플 모드로 유지합니다.
-// service_role 등 비밀 키는 절대로 브라우저 클라이언트에 전달하지 마세요.
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { getSupabasePublicConfig } from "./env";
+
+let browserClient: SupabaseClient | undefined;
+
+// 브라우저에서 필요할 때 생성합니다. 기존 샘플 UI는 이 함수를 호출하지 않습니다.
 export function createSupabaseBrowserClient() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-  if (!url || !key) return null;
-  return createClient(url, key);
+  if (typeof window === "undefined") {
+    throw new Error(
+      "createSupabaseBrowserClient는 브라우저에서 호출하세요. 서버에서는 createSupabaseServerClient를 사용하세요.",
+    );
+  }
+  if (!browserClient) {
+    const { url, publishableKey } = getSupabasePublicConfig();
+    browserClient = createClient(url, publishableKey);
+  }
+  return browserClient;
 }
