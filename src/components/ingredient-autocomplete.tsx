@@ -12,6 +12,7 @@ interface Props {
   onChange(value: string): void;
   dictionary: IngredientDictionary;
   error: boolean;
+  disabled?: boolean;
 }
 
 export function IngredientAutocomplete({
@@ -19,6 +20,7 @@ export function IngredientAutocomplete({
   onChange,
   dictionary,
   error,
+  disabled = false,
 }: Props) {
   const listId = useId();
   const container = useRef<HTMLDivElement>(null);
@@ -26,7 +28,7 @@ export function IngredientAutocomplete({
   const [expanded, setExpanded] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
   const suggestions = dictionary.search(value);
-  const showPopup = expanded && value.trim().length > 0;
+  const showPopup = !disabled && expanded && value.trim().length > 0;
   const showList = showPopup && suggestions.length > 0;
   const activeId =
     showList && activeIndex >= 0 && activeIndex < suggestions.length
@@ -77,6 +79,7 @@ export function IngredientAutocomplete({
         aria-invalid={error}
         aria-describedby={`ingredient-hint ingredient-autocomplete-help${error ? " ingredient-error" : ""}`}
         value={value}
+        disabled={disabled}
         onChange={(event) => {
           onChange(event.target.value);
           setExpanded(true);

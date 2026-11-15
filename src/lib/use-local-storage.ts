@@ -7,12 +7,14 @@ export function useLocalStorage<T>(
   initial: T,
   isValid: (value: unknown) => value is T,
   restore?: (value: T) => T,
+  enabled = true,
 ) {
   const [value, setValue] = useState(initial);
   const [ready, setReady] = useState(false);
   const [storageError, setStorageError] = useState(false);
 
   useEffect(() => {
+    if (!enabled) return;
     try {
       const stored = window.localStorage.getItem(key);
       if (stored) {
@@ -31,7 +33,7 @@ export function useLocalStorage<T>(
     } finally {
       setReady(true);
     }
-  }, [key, isValid, restore]);
+  }, [key, isValid, restore, enabled]);
 
   const update = useCallback(
     (next: T) => {
@@ -45,5 +47,5 @@ export function useLocalStorage<T>(
     [key],
   );
 
-  return { value, update, ready, storageError };
+  return { value, update, ready: ready && enabled, storageError };
 }
