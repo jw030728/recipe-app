@@ -106,37 +106,41 @@ try {
   console.log(
     "PASS: database dictionary exactly matches the local ingredient catalog",
   );
-  const result = spawnSync(
-    "docker",
-    [
-      "exec",
-      "-i",
-      name,
-      "psql",
-      "-U",
-      "postgres",
-      "-v",
-      "ON_ERROR_STOP=1",
-      "--no-psqlrc",
-    ],
-    {
-      input: readFileSync(
-        new URL("../supabase/tests/user-data.sql", import.meta.url),
-        "utf8",
-      ),
-      encoding: "utf8",
-      timeout: 120_000,
-    },
-  );
-  if (result.status !== 0)
-    throw new Error(
-      result.stderr || result.error?.message || "SQL assertions failed",
+  let assertionCount = 1;
+  for (const testFile of ["user-data.sql", "preferences.sql"]) {
+    const result = spawnSync(
+      "docker",
+      [
+        "exec",
+        "-i",
+        name,
+        "psql",
+        "-U",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "--no-psqlrc",
+      ],
+      {
+        input: readFileSync(
+          new URL(`../supabase/tests/${testFile}`, import.meta.url),
+          "utf8",
+        ),
+        encoding: "utf8",
+        timeout: 120_000,
+      },
     );
-  const assertions = result.stderr
-    .split("\n")
-    .filter((line) => line.includes("PASS:"));
-  for (const line of assertions) console.log(line.replace(/^NOTICE:\s*/, ""));
-  console.log(`${assertions.length + 1} local database assertions passed.`);
+    if (result.status !== 0)
+      throw new Error(
+        result.stderr || result.error?.message || "SQL assertions failed",
+      );
+    const assertions = result.stderr
+      .split("\n")
+      .filter((line) => line.includes("PASS:"));
+    for (const line of assertions) console.log(line.replace(/^NOTICE:\s*/, ""));
+    assertionCount += assertions.length;
+  }
+  console.log(`${assertionCount} local database assertions passed.`);
   console.log(
     "PASS: local PostgreSQL migration + RLS/ownership/import tests. Hosted Supabase was NOT modified.",
   );

@@ -8,6 +8,7 @@ export const sampleRecipes: Recipe[] = [
       "김치볶음밥과 달걀을 나누어 익히는 한 그릇. 반숙에는 살균란을 사용해요.",
     category: "한식",
     servings: 3,
+    base_servings: 3,
     difficulty: "쉬움",
     time: {
       referenceMinutes: 10,
@@ -279,6 +280,7 @@ export const sampleRecipes: Recipe[] = [
       "마늘의 색과 토마토가 부드러워지는 모습을 보며 완성하는 파스타.",
     category: "양식",
     servings: 2,
+    base_servings: 2,
     difficulty: "쉬움",
     time: {
       referenceMinutes: 20,
@@ -503,6 +505,7 @@ export const sampleRecipes: Recipe[] = [
     description: "물기를 닦은 두부를 노릇하게 굽고 정량 드레싱을 곁들여요.",
     category: "간단요리",
     servings: 2,
+    base_servings: 2,
     difficulty: "쉬움",
     time: {
       referenceMinutes: 10,
@@ -751,6 +754,7 @@ export const sampleRecipes: Recipe[] = [
     description: "달걀을 서두르지 않고 접어 부드럽게 익히는 토스트.",
     category: "간단요리",
     servings: 4,
+    base_servings: 4,
     difficulty: "쉬움",
     time: {
       referenceMinutes: 10,
@@ -920,6 +924,7 @@ export const sampleRecipes: Recipe[] = [
     description: "파 향을 낸 기름으로 달걀과 밥을 따로 익혀 합쳐요.",
     category: "한식",
     servings: 2,
+    base_servings: 2,
     difficulty: "쉬움",
     time: {
       referenceMinutes: null,
@@ -1139,6 +1144,7 @@ export const sampleRecipes: Recipe[] = [
     description: "마늘이 갈색이 되기 전 향과 색을 확인하는 기본 오일 파스타.",
     category: "양식",
     servings: 2,
+    base_servings: 2,
     difficulty: "쉬움",
     time: {
       referenceMinutes: 15,

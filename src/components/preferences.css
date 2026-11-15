@@ -1,0 +1,236 @@
+.preferences-page {
+  width: min(100%, 760px);
+  margin: 24px auto 60px;
+  padding: 0 20px;
+}
+.preference-panel {
+  padding: 30px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: #fffefa;
+}
+.preference-panel h1 {
+  margin: 10px 0 16px;
+  font-size: 27px;
+  letter-spacing: -1px;
+}
+.preference-panel h2 {
+  margin-top: 26px;
+  font-size: 21px;
+  letter-spacing: -0.5px;
+}
+.preference-panel p {
+  line-height: 1.8;
+}
+.preference-intro {
+  color: var(--muted);
+}
+.preference-progress {
+  margin: 25px 0 12px;
+}
+.preference-progress ol {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 7px;
+}
+.preference-progress li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 3px;
+  border-bottom: 3px solid var(--line);
+  text-align: center;
+  color: var(--muted);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+.preference-progress li > span:first-child {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #f1f0e7;
+  font-weight: 700;
+}
+.preference-progress li[aria-current="step"] {
+  color: var(--green);
+  border-color: var(--green);
+  font-weight: 700;
+}
+.preference-progress li[aria-current="step"] > span:first-child {
+  background: var(--green);
+  color: white;
+}
+.preference-step-count {
+  color: var(--muted);
+  font-size: 12px;
+}
+.preference-options {
+  min-width: 0;
+  margin: 24px 0;
+  border: 0;
+  padding: 0;
+}
+.preference-choice-grid,
+.preference-ingredient-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.preference-choice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  min-height: 48px;
+  padding: 14px;
+  border: 1px solid #dfe4d7;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--dark);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.preference-choice[aria-pressed="true"] {
+  background: #eaf0e1;
+  border-color: #789168;
+  color: var(--green);
+  font-weight: 700;
+}
+.preference-choice small {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 400;
+}
+.preference-ingredients {
+  margin-top: 24px;
+}
+.preference-search-label {
+  display: block;
+  margin: 10px 0;
+  font-weight: 600;
+}
+.preference-search-row {
+  display: flex;
+  gap: 8px;
+}
+.preference-search-row input {
+  flex: 1;
+  width: 100%;
+  min-height: 48px;
+  border: 1px solid #d5dccd;
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: white;
+  font-size: 16px;
+  color: var(--dark);
+}
+.preference-search-row .primary-button {
+  gap: 0;
+  flex-shrink: 0;
+  padding: 10px;
+}
+.preference-selected-list {
+  list-style: none;
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 0;
+  margin: 20px 0;
+}
+.preference-selected-list button {
+  min-height: 44px;
+  border: 1px solid #c3d3b8;
+  border-radius: 24px;
+  background: #edf3e6;
+  color: var(--green);
+  padding: 8px 13px;
+}
+.preference-selected-list button span {
+  margin-left: 8px;
+}
+.preference-ingredient-grid {
+  max-height: 360px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 5px;
+  margin: 16px -5px;
+}
+.preference-sensitive-notice {
+  padding: 16px;
+  margin: 18px 0;
+  border-radius: 10px;
+  background: #f5f2e9;
+  color: #5b614f;
+}
+.preference-sensitive-notice p {
+  font-size: 13px;
+  margin-bottom: 0;
+}
+.preference-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 30px;
+}
+.preference-actions button {
+  min-width: 92px;
+}
+.preference-secondary {
+  min-height: 44px;
+  padding: 10px 16px;
+  border: 1px solid #d5dccd;
+  border-radius: 9px;
+  color: var(--green);
+  background: transparent;
+}
+.preference-skip,
+.preference-delete {
+  border-top: 1px solid var(--line);
+  padding-top: 18px;
+  margin-top: 28px;
+}
+.preference-skip .form-hint {
+  margin-top: 0;
+}
+@media (max-width: 640px) {
+  .preferences-page {
+    margin-top: 10px;
+    padding: 0 16px;
+  }
+  .preference-panel {
+    padding: 23px 18px;
+  }
+  .preference-panel h1 {
+    font-size: 24px;
+  }
+  .preference-panel h2 {
+    font-size: 20px;
+  }
+  .preference-progress ol {
+    gap: 3px;
+  }
+  .preference-progress li {
+    font-size: 10px;
+    gap: 7px;
+  }
+  .preference-choice {
+    padding: 12px 10px;
+  }
+  .preference-search-row {
+    flex-wrap: wrap;
+  }
+  .preference-search-row input {
+    flex-basis: 100%;
+  }
+  .preference-search-row .primary-button {
+    margin-left: auto;
+  }
+}

@@ -152,6 +152,25 @@ export function AccountPage() {
         {account.status === "authenticated" && (
           <>
             <p className="account-email">{account.data?.user.email}</p>
+            <section
+              className="account-preferences-links"
+              aria-label="개인 맞춤 설정 안내"
+            >
+              <Link className="account-home" href="/account/preferences">
+                개인 맞춤 설정
+              </Link>
+              {account.data?.preferencesAvailable &&
+                (!account.data.preferences ||
+                  account.data.preferences.onboardingStatus ===
+                    "incomplete") && (
+                  <p>
+                    <Link className="account-home" href="/onboarding">
+                      취향 설정 시작하기
+                    </Link>{" "}
+                    · 나중에 건너뛰거나 계정에서 다시 설정할 수 있어요.
+                  </p>
+                )}
+            </section>
             <form
               className="auth-form"
               onSubmit={async (event) => {

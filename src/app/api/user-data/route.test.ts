@@ -13,6 +13,7 @@ vi.mock("@/features/account/repository", () => ({
   writeAccount: mocks.write,
 }));
 import { GET, POST } from "./route";
+import { emptyPreferences } from "@/features/preferences/domain";
 const owner = {
   id: "11111111-1111-4111-8111-111111111111",
   email: "owner@example.test",
@@ -36,6 +37,60 @@ beforeEach(() => {
   mocks.write.mockResolvedValue(undefined);
 });
 describe("verified private account API", () => {
+  it("validates preference consent and always writes as the verified owner", async () => {
+    const preferences = {
+      ...emptyPreferences(),
+      cuisines: ["korean"],
+      avoidedIngredients: ["계란", "달걀"],
+      allergies: ["우유"],
+      allergyConsent: false,
+    };
+    expect(
+      (
+        await POST(
+          request({
+            action: "save-preferences",
+            preferences,
+            expectedUserId: owner.id,
+          }),
+        )
+      ).status,
+    ).toBe(400);
+    expect(mocks.write).not.toHaveBeenCalled();
+    preferences.allergyConsent = true;
+    expect(
+      (
+        await POST(
+          request({
+            action: "save-preferences",
+            preferences,
+            expectedUserId: "other",
+          }),
+        )
+      ).status,
+    ).toBe(409);
+    const response = await POST(
+      request({
+        action: "save-preferences",
+        preferences,
+        expectedUserId: owner.id,
+        user_id: "other",
+      }),
+    );
+    expect(response.status).toBe(200);
+    expect(mocks.write).toHaveBeenCalledWith(
+      expect.anything(),
+      owner.id,
+      expect.objectContaining({
+        action: "save-preferences",
+        preferences: expect.objectContaining({
+          avoidedIngredients: ["달걀"],
+          allergyConsent: true,
+        }),
+      }),
+    );
+    expect(response.headers.get("cache-control")).toContain("no-store");
+  });
   it("denies anonymous GET and POST before querying any user table", async () => {
     mocks.auth.mockResolvedValue({
       data: { user: null },

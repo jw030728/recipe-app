@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { sampleRecipes } from "../../src/features/recipes/data/recipes";
+import { initialRecipeServings } from "../../src/features/recipes/servings";
 
 test("6개 레시피 모두 정량·단계·완료 기준·주의·조리 출처를 보여준다", async ({
   page,
@@ -13,7 +14,7 @@ test("6개 레시피 모두 정량·단계·완료 기준·주의·조리 출처
     await trigger.click();
     const dialog = page.getByRole("dialog");
     await expect(dialog.getByRole("table")).toHaveAccessibleName(
-      `${recipe.servings}인분 재료 분량과 손질`,
+      `${initialRecipeServings(recipe.base_servings)}인분 재료 분량과 손질`,
     );
     await expect(dialog.locator(".ingredient-table tbody tr")).toHaveCount(
       recipe.ingredients.length,
