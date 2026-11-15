@@ -40,7 +40,11 @@ function reset() {
   records = new Map();
   tokens = new Map();
   imports = new Set();
-  controls = { schemaMissing: false, expired: false };
+  controls = {
+    schemaMissing: false,
+    schemaMissingPreferences: false,
+    expired: false,
+  };
 }
 reset();
 function userBody(user) {
@@ -63,6 +67,7 @@ function dataFor(user) {
       profile: { display_name: null },
       pantry: [],
       saved: [],
+      preferences: null,
     });
   return records.get(user.id);
 }
@@ -180,6 +185,78 @@ const server = http.createServer(async (req, res) => {
     return send(404, { code: "PGRST205", message: "fixture missing schema" });
   const data = dataFor(current);
   const table = url.pathname.slice("/rest/v1/".length);
+  if (table === "user_preferences") {
+    if (controls.schemaMissingPreferences)
+      return send(404, {
+        code: "PGRST205",
+        message: "fixture missing preferences schema",
+      });
+    const ownerFilter = url.searchParams.get("user_id");
+    if (ownerFilter && ownerFilter !== `eq.${current.id}`) return send(200, []);
+    if (req.method === "GET")
+      return send(200, data.preferences ? [data.preferences] : []);
+    if (req.method === "DELETE") {
+      data.preferences = null;
+      return send(204);
+    }
+    if (req.method === "POST" || req.method === "PATCH") {
+      if (body.user_id !== current.id) return send(403, { code: "42501" });
+      const now = new Date().toISOString();
+      const next = {
+        user_id: current.id,
+        schema_version: 1,
+        cuisines: [],
+        skill: null,
+        foods: [],
+        avoided_ingredients: [],
+        allergies: [],
+        allergy_consent: false,
+        allergy_consent_at: null,
+        allergy_notice_version: null,
+        onboarding_status: "incomplete",
+        completed_at: null,
+        skipped_at: null,
+        created_at: now,
+        ...data.preferences,
+        ...body,
+        updated_at: now,
+      };
+      next.avoided_ingredients = [
+        ...new Set(
+          next.avoided_ingredients.map((name) => dictionary.canonicalize(name)),
+        ),
+      ];
+      next.allergies = [
+        ...new Set(next.allergies.map((name) => dictionary.canonicalize(name))),
+      ];
+      if (next.allergies.length && !next.allergy_consent)
+        return send(400, {
+          code: "23514",
+          message: "fixture allergy consent required",
+        });
+      if (!next.allergies.length) {
+        next.allergy_consent = false;
+        next.allergy_consent_at = null;
+        next.allergy_notice_version = null;
+      } else {
+        next.allergy_consent_at ??= now;
+        next.allergy_notice_version = 1;
+      }
+      next.completed_at =
+        next.onboarding_status === "completed"
+          ? (next.completed_at ?? now)
+          : null;
+      next.skipped_at =
+        next.onboarding_status === "skipped" ? (next.skipped_at ?? now) : null;
+      data.preferences = next;
+      return send(
+        201,
+        req.headers.prefer?.includes("return=representation")
+          ? next
+          : undefined,
+      );
+    }
+  }
   if (table === "rpc/import_browser_data") {
     const key = `${current.id}:${body.p_import_id}`;
     if (imports.has(key)) return send(200, { already_imported: true });

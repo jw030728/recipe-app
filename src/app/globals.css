@@ -1896,3 +1896,48 @@ input {
     padding: 0 16px;
   }
 }
+
+.account-nav-link {
+  max-width: 130px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  display: inline-block;
+  line-height: 44px;
+}
+.onboarding-guide {
+  border: 1px solid #dbe3d2;
+  background: #edf0e6;
+  border-radius: 12px;
+  padding: 20px;
+  margin-bottom: 24px;
+}
+.onboarding-guide h2 {
+  color: var(--green);
+  font-size: 18px;
+  margin: 0 0 8px;
+}
+.onboarding-guide p {
+  line-height: 1.8;
+  margin: 0 0 14px;
+}
+.account-preferences-links {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+.account-controls {
+  min-width: 0;
+}
+@media (max-width: 640px) {
+  .site-header {
+    gap: 12px;
+  }
+  .brand,
+  .sample-badge {
+    flex-shrink: 0;
+  }
+  .account-nav-link {
+    max-width: 76px;
+  }
+}

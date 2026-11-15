@@ -7,6 +7,7 @@ import {
   canonicalizeIngredientNames,
 } from "@/features/ingredients/dictionary";
 import type { AccountSnapshot, UserAction } from "./types";
+import { readPreferences, writePreferences } from "../preferences/repository";
 
 const dictionary = createIngredientDictionary(localIngredients);
 type Client = SupabaseClient<Database>;
@@ -15,7 +16,7 @@ export async function readAccount(
   client: Client,
   user: User,
 ): Promise<AccountSnapshot> {
-  const [profile, pantry, saved] = await Promise.all([
+  const [profile, pantry, saved, preferenceState] = await Promise.all([
     client
       .from("profiles")
       .select("display_name")
@@ -33,6 +34,7 @@ export async function readAccount(
       .eq("user_id", user.id)
       .order("created_at")
       .order("recipe_id"),
+    readPreferences(client, user.id),
   ]);
   const error = profile.error ?? pantry.error ?? saved.error;
   if (error) throw error;
@@ -44,6 +46,7 @@ export async function readAccount(
       dictionary,
     ),
     saved: (saved.data ?? []).map((item) => item.recipe_id),
+    ...preferenceState,
   };
 }
 
@@ -53,6 +56,11 @@ export async function writeAccount(
   action: UserAction,
 ) {
   switch (action.action) {
+    case "save-preferences":
+    case "skip-onboarding":
+    case "delete-preferences":
+      await writePreferences(client, userId, action);
+      break;
     case "add-ingredient": {
       const { error } = await client
         .from("pantry_items")

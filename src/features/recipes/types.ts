@@ -3,12 +3,18 @@ export type RecipeCategory = "한식" | "양식" | "간단요리";
 export type IngredientUnit =
   "g" | "ml" | "개" | "쪽" | "장" | "대" | "큰술" | "작은술" | "미국컵";
 
+// Use structured numeric ranges for quantities that can be scaled reliably.
+// Qualitative/source expressions remain strings and are displayed unchanged.
+export type IngredientQuantity =
+  number | { min: number; max: number } | string | null;
+
 export interface RecipeIngredient {
   id: string;
   ingredientId: string;
   name: string;
-  quantity: number;
-  unit: IngredientUnit;
+  quantity?: IngredientQuantity;
+  // An empty unit is valid for a standalone source expression such as "약간".
+  unit: IngredientUnit | "";
   preparation: string;
   optional?: boolean;
   pantryRelevant?: boolean;
@@ -62,6 +68,9 @@ export interface Recipe {
     sourceId: string | null;
   };
   servings: number;
+  // Original quantities are for this many servings. Missing/invalid legacy values
+  // fall back to 1; other positive bases (such as 3) are preserved.
+  base_servings?: number;
   difficulty: "쉬움" | "보통";
   ingredients: RecipeIngredient[];
   steps: RecipeStep[];

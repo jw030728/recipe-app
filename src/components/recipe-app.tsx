@@ -70,6 +70,15 @@ export function RecipeApp(props: RecipeAppProps) {
 function RecipeAppContent({ recipes, ingredients }: RecipeAppProps) {
   const account = useAccount();
   const guest = account.status === "guest";
+  const displayName =
+    account.status === "authenticated"
+      ? account.data?.profile.displayName?.trim() || "내 계정"
+      : "내 계정";
+  const needsOnboarding =
+    account.status === "authenticated" &&
+    account.data?.preferencesAvailable &&
+    (!account.data.preferences ||
+      account.data.preferences.onboardingStatus === "incomplete");
   const dictionary = useMemo(
     () => createIngredientDictionary(ingredients),
     [ingredients],
@@ -221,12 +230,20 @@ function RecipeAppContent({ recipes, ingredients }: RecipeAppProps) {
           <Link
             className="account-nav-link"
             href={guest ? "/auth" : "/account"}
+            aria-label={
+              account.status === "loading"
+                ? "계정 확인 중"
+                : guest
+                  ? "로그인"
+                  : "내 계정"
+            }
+            title={account.status === "authenticated" ? displayName : undefined}
           >
             {account.status === "loading"
               ? "계정 확인 중"
               : guest
                 ? "로그인"
-                : "내 계정"}
+                : displayName}
           </Link>
         </div>
       </header>
@@ -252,6 +269,21 @@ function RecipeAppContent({ recipes, ingredients }: RecipeAppProps) {
       )}
 
       <main id="main" className="main-content">
+        {needsOnboarding && (
+          <section
+            className="onboarding-guide"
+            aria-labelledby="onboarding-guide-title"
+          >
+            <h2 id="onboarding-guide-title">나에게 맞는 한끼를 준비해요</h2>
+            <p>
+              선호하는 요리와 재료를 알려주세요. 알레르기 정보는 선택 사항이며,
+              설정은 언제든 변경하거나 지울 수 있어요.
+            </p>
+            <Link className="primary-button" href="/onboarding">
+              취향 설정 시작하기
+            </Link>
+          </section>
+        )}
         {(pantry.storageError || saved.storageError) && (
           <p role="alert" className="storage-warning">
             브라우저에 저장할 수 없어 이번 방문에서만 변경 내용이 유지돼요.

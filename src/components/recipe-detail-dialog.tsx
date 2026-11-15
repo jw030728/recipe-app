@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import {
   Bookmark,
   Check,
@@ -21,6 +21,15 @@ import {
 } from "@/features/recipes/presentation";
 import { cookingSourceById } from "@/features/recipes/data/sources";
 import { DishIllustration } from "./dish-illustration";
+import {
+  initialRecipeServings,
+  isServingSelection,
+  recipeBaseServings,
+  scaledRecipeIngredients,
+  SERVING_OPTIONS,
+  type ServingSelection,
+} from "@/features/recipes/servings";
+import "./recipe-servings.css";
 
 interface Props {
   recipe: Recipe;
@@ -32,7 +41,13 @@ interface Props {
   onClose(): void;
 }
 
-export function RecipeDialog({
+export function RecipeDialog(props: Props) {
+  // A different recipe gets fresh local UI state. Closing unmounts this component,
+  // so reopening the same recipe also starts at its own base selection.
+  return <RecipeDialogContent key={props.recipe.id} {...props} />;
+}
+
+function RecipeDialogContent({
   recipe,
   dictionary,
   pantry,
@@ -42,6 +57,15 @@ export function RecipeDialog({
   onClose,
 }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
+  const servingsId = useId();
+  const baseServings = recipeBaseServings(recipe.base_servings);
+  const [selectedServings, setSelectedServings] = useState<ServingSelection>(
+    () => initialRecipeServings(recipe.base_servings),
+  );
+  const displayedIngredients = scaledRecipeIngredients(
+    recipe,
+    selectedServings,
+  );
   const availableKeys = new Set(pantry.map(dictionary.key));
   useEffect(() => {
     const dialog = ref.current;
@@ -94,7 +118,7 @@ export function RecipeDialog({
             </span>
             <span>
               <Users size={16} />
-              {recipe.servings}인분
+              {selectedServings}인분
             </span>
             <button
               className="detail-save"
@@ -106,6 +130,37 @@ export function RecipeDialog({
               {saved ? "저장됨" : "레시피 저장"}
             </button>
           </div>
+          <div className="recipe-servings">
+            <label htmlFor={servingsId}>재료 분량</label>
+            <select
+              id={servingsId}
+              aria-describedby={`${servingsId}-help`}
+              value={selectedServings}
+              onChange={(event) => {
+                const next = Number(event.target.value);
+                if (isServingSelection(next)) setSelectedServings(next);
+              }}
+            >
+              {SERVING_OPTIONS.map((value) => (
+                <option key={value} value={value}>
+                  {value}인분
+                </option>
+              ))}
+            </select>
+            <span>원본 기준 {baseServings}인분</span>
+          </div>
+          <p id={`${servingsId}-help`} className="form-hint">
+            선택한 인분은 이 화면에서만 사용해요. 다른 레시피를 열거나 다시 열면
+            기준 분량으로 돌아가요. 소수 분량은 표시용으로 반올림할 수 있어요.
+          </p>
+          {selectedServings !== baseServings && (
+            <p className="recipe-servings-note" role="status">
+              재료 표를 {selectedServings}인분으로 환산했어요. 손질·조리 단계
+              본문의 수량은 원본 {baseServings}인분 기준이므로 아래 재료 표의
+              변경 분량을 참고하세요. 조리 시간·불 세기·완료 기준은 자동
+              변경하지 않아요.
+            </p>
+          )}
           <div className="cooking-guide">
             <Info size={18} />
             <div>
@@ -118,7 +173,7 @@ export function RecipeDialog({
           </div>
           <h3>
             준비할 재료{" "}
-            <span className="serving-label">{recipe.servings}인분 전체</span>
+            <span className="serving-label">{selectedServings}인분 전체</span>
           </h3>
           <p className="form-hint">
             초록색은 냉장고에 이름이 같은 재료가 있다는 뜻이에요. 필요한 분량도
@@ -127,7 +182,7 @@ export function RecipeDialog({
           <div className="detail-ingredients">
             <table className="ingredient-table">
               <caption className="sr-only">
-                {recipe.servings}인분 재료 분량과 손질
+                {selectedServings}인분 재료 분량과 손질
               </caption>
               <thead>
                 <tr>
@@ -136,7 +191,7 @@ export function RecipeDialog({
                 </tr>
               </thead>
               <tbody>
-                {recipe.ingredients.map((item) => {
+                {displayedIngredients.map((item) => {
                   const available = availableKeys.has(
                     dictionary.key(item.name),
                   );

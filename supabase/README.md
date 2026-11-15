@@ -2,12 +2,14 @@
 
 기존 공개 SDK 설정에 `@supabase/ssr` 이메일 인증과 쿠키 세션을 추가했습니다. Next.js 16 App Router와 기존 로컬 레시피/식재료 사전은 유지합니다. 비로그인 자료는 브라우저에, 로그인한 자료는 본인 계정의 DB에 저장합니다.
 
-**원격 SQL은 자동 적용되지 않습니다.** 이번 작업에서는 공개 키로 Auth 설정 API를 확인했으며 원격 사용자 테이블은 아직 미발견 상태입니다. 로컬 PostgreSQL에서의 RLS 성공을 원격 RLS 성공으로 해석하지 않습니다.
+**원격 SQL은 자동 적용되지 않습니다.** 이번 PR은 신규 `user_preferences` 마이그레이션을 제공하며 기존 사용자 저장 SQL은 보존합니다. 원격 적용 여부는 사용자가 적용한 프로젝트에서 따로 확인해야 합니다. 로컬 PostgreSQL에서의 RLS 성공을 원격 RLS 성공으로 해석하지 않습니다.
 
-자세한 적용 순서·Dashboard 설정·스키마·RLS·자료 이전·실제 수용 검사는 [인증·사용자 DB 안내](../docs/supabase-auth-and-user-data.md)에 있습니다.
+기존 Dashboard 설정·인증·사용자 저장은 [인증·사용자 DB 안내](../docs/supabase-auth-and-user-data.md)에 있습니다. 신규 설정 스키마·알레르기 동의·SQL 적용 순서·원격 수용 검사는 [온보딩·인분 조절 안내](../docs/onboarding-and-servings.md)를 참고하세요.
 
-- 운영에 적용할 SQL: `migrations/20261115070000_user_data.sql`
-- 적용 후 구조 확인: `verify-user-data.sql` (읽기 전용, 정책 동작 증명과 별도)
+- 기존 사용자 저장 SQL: `migrations/20261115070000_user_data.sql` — 미적용 프로젝트에만 먼저 실행
+- 신규 취향 설정 SQL: `migrations/20261116070000_user_preferences.sql` — 위 구조가 있는 프로젝트에 별도 적용
+- 적용 후 구조 확인: `verify-user-data.sql`, `verify-user-preferences.sql` (읽기 전용, 정책 동작 증명과 별도)
+- 이미 적용한 SQL을 다시 실행하거나 기존 데이터를 지워 맞추지 않습니다. 앱 빌드·배포는 SQL을 실행하지 않습니다.
 - 격리된 컨테이너에서만 사용할 SQL: `tests/` — Supabase에 적용하지 않음
 
 ## 환경 변수와 실행
@@ -23,8 +25,8 @@ Vercel 변수는 Codex에 자동 전달되지 않습니다. 공개 변수 변경
 
 ```bash
 npm run check
-npm run test:db          # Docker: 실제 PostgreSQL RLS 검사
-npm run test:auth:e2e    # Chromium: 로컬 HTTP 대역과 SDK·쿠키·UI 검사
+npm run test:db          # Docker: 기존·신규 SQL과 실제 PostgreSQL RLS 검사
+npm run test:auth:e2e    # Chromium: 로컬 HTTP 대역과 SDK·쿠키·인증·온보딩 검사
 npm run build           # 인증 E2E의 테스트 빌드 이후 일반 환경으로 복원
 npm run test:e2e         # 기존 샘플 기능 검사
 npm run check:supabase  # 실제 원격 Auth 설정 API의 읽기 전용 연결 검사

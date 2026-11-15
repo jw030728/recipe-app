@@ -19,7 +19,7 @@ function json(value: unknown, status = 200) {
   });
 }
 
-function failure(error: unknown) {
+function failure(error: unknown, preferenceWrite = false) {
   const code =
     error && typeof error === "object" && "code" in error ? error.code : null;
   if (error instanceof SupabaseConfigurationError)
@@ -47,9 +47,10 @@ function failure(error: unknown) {
   if (code === "23514")
     return json(
       {
-        code: "capacity",
-        message:
-          "냉장고는 최대 50개까지 보관할 수 있어요. 입력 내용과 기존 재료 수를 확인해 주세요. 가져오기 원본은 유지됩니다.",
+        code: preferenceWrite ? "preferences_input" : "capacity",
+        message: preferenceWrite
+          ? "설정 내용과 알레르기 정보 동의를 확인해 주세요."
+          : "냉장고는 최대 50개까지 보관할 수 있어요. 입력 내용과 기존 재료 수를 확인해 주세요. 가져오기 원본은 유지됩니다.",
       },
       409,
     );
@@ -91,6 +92,7 @@ export async function GET() {
 }
 
 export async function POST(request: NextRequest) {
+  let preferenceWrite = false;
   // Cookie-authenticated writes require a same-origin JSON request (CSRF protection).
   if (request.headers.get("origin") !== requestOrigin(request))
     return json({ code: "origin", message: "허용되지 않는 요청이에요." }, 403);
@@ -143,6 +145,11 @@ export async function POST(request: NextRequest) {
         { code: "input", message: "입력 내용을 확인해 주세요." },
         400,
       );
+    preferenceWrite = [
+      "save-preferences",
+      "skip-onboarding",
+      "delete-preferences",
+    ].includes(action.action);
     if (
       !parsed ||
       typeof parsed !== "object" ||
@@ -161,6 +168,6 @@ export async function POST(request: NextRequest) {
     await writeAccount(client, user.id, action);
     return json(await readAccount(client, user));
   } catch (error) {
-    return failure(error);
+    return failure(error, preferenceWrite);
   }
 }

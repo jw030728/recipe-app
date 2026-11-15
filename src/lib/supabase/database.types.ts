@@ -40,6 +40,35 @@ export type Database = {
         Owned & { import_id: string },
         { user_id: string; import_id: string }
       >;
+      user_preferences: Table<
+        Owned & {
+          schema_version: number;
+          cuisines: string[];
+          skill: string | null;
+          foods: string[];
+          avoided_ingredients: string[];
+          allergies: string[];
+          allergy_consent: boolean;
+          allergy_consent_at: string | null;
+          allergy_notice_version: number | null;
+          onboarding_status: string;
+          completed_at: string | null;
+          skipped_at: string | null;
+          updated_at: string;
+        },
+        {
+          user_id: string;
+          schema_version?: number;
+          cuisines?: string[];
+          skill?: string | null;
+          foods?: string[];
+          avoided_ingredients?: string[];
+          allergies?: string[];
+          allergy_consent?: boolean;
+          allergy_notice_version?: number | null;
+          onboarding_status?: string;
+        }
+      >;
       ingredient_definitions: Table<
         { id: string; canonical_name: string; aliases: string[] },
         { id: string; canonical_name: string; aliases?: string[] }

@@ -1,0 +1,41 @@
+.recipe-servings {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  margin: 22px 0 8px;
+  color: var(--green);
+}
+.recipe-servings label {
+  font-weight: 700;
+}
+.recipe-servings select {
+  min-height: 46px;
+  min-width: 110px;
+  padding: 10px 34px 10px 12px;
+  border: 1px solid #b8c5ab;
+  border-radius: 9px;
+  background: #fffefa;
+  color: var(--green);
+  font: inherit;
+  font-size: 16px;
+}
+.recipe-servings select:focus-visible {
+  outline: 3px solid var(--orange);
+  outline-offset: 3px;
+}
+.recipe-servings > span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.recipe-servings-note {
+  padding: 12px 14px;
+  border-radius: 9px;
+  background: #edf0e6;
+  color: var(--green);
+  font-size: 13px;
+  line-height: 1.8;
+}
+.ingredient-quantity {
+  overflow-wrap: anywhere;
+}

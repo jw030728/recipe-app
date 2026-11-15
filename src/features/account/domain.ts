@@ -1,5 +1,6 @@
 import type { UserAction } from "./types";
 import { isPantry } from "../pantry/domain";
+import { parsePreferenceAction } from "../preferences/domain";
 
 export const isSavedIds = (value: unknown): value is string[] =>
   Array.isArray(value) &&
@@ -20,6 +21,8 @@ const isName = (value: unknown): value is string =>
 
 export function parseUserAction(value: unknown): UserAction | null {
   if (!value || typeof value !== "object" || !("action" in value)) return null;
+  const preferenceAction = parsePreferenceAction(value);
+  if (preferenceAction) return preferenceAction;
   switch (value.action) {
     case "add-ingredient":
     case "remove-ingredient":
