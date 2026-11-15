@@ -1,0 +1,265 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+import {
+  Bookmark,
+  Check,
+  Clock3,
+  Flame,
+  Info,
+  TriangleAlert,
+  Users,
+  X,
+} from "lucide-react";
+import type { IngredientDictionary } from "@/features/ingredients/types";
+import type { Recipe } from "@/features/recipes/types";
+import {
+  formatQuantity,
+  formatRecipeTime,
+  formatStepTime,
+  heatLabels,
+} from "@/features/recipes/presentation";
+import { cookingSourceById } from "@/features/recipes/data/sources";
+import { DishIllustration } from "./dish-illustration";
+
+interface Props {
+  recipe: Recipe;
+  dictionary: IngredientDictionary;
+  pantry: string[];
+  saved: boolean;
+  ready: boolean;
+  onSave(): void;
+  onClose(): void;
+}
+
+export function RecipeDialog({
+  recipe,
+  dictionary,
+  pantry,
+  saved,
+  ready,
+  onSave,
+  onClose,
+}: Props) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const availableKeys = new Set(pantry.map(dictionary.key));
+  useEffect(() => {
+    const dialog = ref.current;
+    dialog?.showModal();
+    const original = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      dialog?.close();
+      document.body.style.overflow = original;
+    };
+  }, []);
+
+  return (
+    <dialog
+      className="recipe-dialog"
+      ref={ref}
+      onClose={onClose}
+      aria-labelledby="detail-title"
+      onClick={(event) => {
+        if (event.target === event.currentTarget) ref.current?.close();
+      }}
+    >
+      <div className="dialog-content">
+        <div className="detail-toolbar">
+          <span>한끼 요리 안내</span>
+          <button
+            className="dialog-close"
+            aria-label="레시피 닫기"
+            onClick={() => ref.current?.close()}
+          >
+            <X size={21} />
+          </button>
+        </div>
+        <div
+          className="detail-visual"
+          style={{ backgroundColor: recipe.color }}
+        >
+          <DishIllustration kind={recipe.illustration} />
+        </div>
+        <div className="detail-body">
+          <span className="section-kicker">
+            {recipe.category} · {recipe.difficulty}
+          </span>
+          <h2 id="detail-title">{recipe.title}</h2>
+          <p>{recipe.description}</p>
+          <div className="detail-meta">
+            <span>
+              <Clock3 size={16} />
+              {formatRecipeTime(recipe)}
+            </span>
+            <span>
+              <Users size={16} />
+              {recipe.servings}인분
+            </span>
+            <button
+              className="detail-save"
+              disabled={!ready}
+              aria-pressed={saved}
+              onClick={onSave}
+            >
+              <Bookmark size={17} fill={saved ? "currentColor" : "none"} />
+              {saved ? "저장됨" : "레시피 저장"}
+            </button>
+          </div>
+          <div className="cooking-guide">
+            <Info size={18} />
+            <div>
+              <strong>시간보다 익은 상태를 먼저 확인해요</strong>
+              <p>
+                {recipe.time.note} 팬·재료 양·화구에 따라 달라지며 불 세기는
+                기기의 숫자와 일대일로 대응하지 않아요.
+              </p>
+            </div>
+          </div>
+          <h3>
+            준비할 재료{" "}
+            <span className="serving-label">{recipe.servings}인분 전체</span>
+          </h3>
+          <p className="form-hint">
+            초록색은 냉장고에 이름이 같은 재료가 있다는 뜻이에요. 필요한 분량도
+            따로 확인하세요. 선택 재료와 조리용 물은 추천 일치율에서 제외해요.
+          </p>
+          <div className="detail-ingredients">
+            <table className="ingredient-table">
+              <caption className="sr-only">
+                {recipe.servings}인분 재료 분량과 손질
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">재료·분량</th>
+                  <th scope="col">손질·용도</th>
+                </tr>
+              </thead>
+              <tbody>
+                {recipe.ingredients.map((item) => {
+                  const available = availableKeys.has(
+                    dictionary.key(item.name),
+                  );
+                  return (
+                    <tr
+                      key={item.id}
+                      className={available ? "available" : undefined}
+                    >
+                      <th scope="row">
+                        <span className="ingredient-name">
+                          {available && (
+                            <Check size={14} aria-label="냉장고에 있음" />
+                          )}
+                          {dictionary.canonicalize(item.name)}
+                        </span>
+                        <span className="ingredient-quantity">
+                          {formatQuantity(item)}
+                          {item.optional && <small> · 선택</small>}
+                        </span>
+                      </th>
+                      <td>{item.preparation}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <details className="measurement-guide">
+            <summary>계량 기준과 준비 도구</summary>
+            {recipe.measurementNotes.map((note) => (
+              <p key={note}>{note}</p>
+            ))}
+            <p>
+              <strong>준비 도구</strong> · {recipe.equipment.join(" · ")}
+            </p>
+          </details>
+          <h3 id="cooking-steps-heading">차근차근, 만들어볼까요?</h3>
+          <p className="form-hint">
+            출처에서 시간을 제시하지 않은 단계는 ‘완료 상태 기준’으로
+            표시했어요.
+          </p>
+          <ol className="recipe-steps" aria-labelledby="cooking-steps-heading">
+            {recipe.steps.map((step, index) => (
+              <li key={step.id}>
+                <div className="step-header">
+                  <span className="step-number">
+                    {String(index + 1).padStart(2, "0")}
+                  </span>
+                  <h4>{step.title}</h4>
+                </div>
+                <div className="step-meta">
+                  <span>
+                    <Flame size={15} />
+                    {heatLabels[step.heat.level]}
+                  </span>
+                  <span>
+                    <Clock3 size={15} />
+                    {formatStepTime(step)}
+                  </span>
+                </div>
+                <p className="step-context">
+                  {step.heat.note} {step.timing.note}
+                </p>
+                <div className="step-instructions">
+                  {step.instructions.map((instruction) => (
+                    <p key={instruction}>{instruction}</p>
+                  ))}
+                </div>
+                <div className="step-doneness">
+                  <Check size={17} />
+                  <div>
+                    <strong>다음 단계로 넘어갈 때</strong>
+                    <p>{step.doneness}</p>
+                  </div>
+                </div>
+                {step.cautions.map((caution) => (
+                  <div className="step-caution" key={caution}>
+                    <TriangleAlert size={16} />
+                    <p>
+                      <strong>주의</strong> · {caution}
+                    </p>
+                  </div>
+                ))}
+                <span className="step-source">
+                  참고 ·{" "}
+                  {step.sourceIds
+                    .map((id) => cookingSourceById.get(id)?.publisher)
+                    .filter(
+                      (publisher, index, array) =>
+                        publisher && array.indexOf(publisher) === index,
+                    )
+                    .join(" · ")}
+                </span>
+              </li>
+            ))}
+          </ol>
+          <details className="recipe-sources">
+            <summary>조리 자료와 분량 안내</summary>
+            <p>
+              원문 자료를 참고해 한끼의 정량 안내로 편집했어요. 완성 조합을 직접
+              조리해 실측 검증한 것은 아니에요.
+            </p>
+            {recipe.adaptationNotes.map((note) => (
+              <p key={note}>{note}</p>
+            ))}
+            <div className="source-links">
+              {recipe.sourceIds.map((id) => {
+                const source = cookingSourceById.get(id);
+                return source ? (
+                  <a
+                    key={id}
+                    href={source.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    {source.publisher} · {source.title}
+                  </a>
+                ) : null;
+              })}
+            </div>
+          </details>
+        </div>
+      </div>
+    </dialog>
+  );
+}

@@ -32,4 +32,10 @@ export const localIngredients: Ingredient[] = [
   { id: "pepper", canonicalName: "후추", aliases: [] },
   { id: "cooking-oil", canonicalName: "식용유", aliases: [] },
   { id: "cheese", canonicalName: "치즈", aliases: [] },
+  { id: "water", canonicalName: "물", aliases: [] },
+  { id: "kimchi-juice", canonicalName: "김칫국물", aliases: ["김치국물"] },
+  { id: "sesame-seeds", canonicalName: "참깨", aliases: ["볶은 참깨"] },
+  { id: "gim", canonicalName: "김", aliases: ["구운 김"] },
+  { id: "vinegar", canonicalName: "식초", aliases: [] },
+  { id: "ginger", canonicalName: "생강", aliases: [] },
 ];

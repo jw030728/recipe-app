@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
   ArrowDownWideNarrow,
   ArrowRight,
@@ -32,6 +32,11 @@ import {
 import type { Recipe, RecipeCategory } from "@/features/recipes/types";
 import { useLocalStorage } from "@/lib/use-local-storage";
 import { DishIllustration } from "./dish-illustration";
+import { RecipeDialog } from "./recipe-detail-dialog";
+import {
+  formatRecipeTime,
+  ingredientNames as recipeIngredientNames,
+} from "@/features/recipes/presentation";
 import { IngredientAutocomplete } from "./ingredient-autocomplete";
 import {
   canonicalizeIngredientNames,
@@ -442,8 +447,9 @@ export function RecipeApp({
             </div>
             {recommended && (
               <p className="recommend-explanation">
-                <Sparkles size={14} /> 보유 재료 일치율순 · 동률이면 조리 시간이
-                짧은 순서예요. AI를 사용하지 않는 샘플 추천입니다.
+                <Sparkles size={14} /> 보유 재료 일치율순 · 동률은 출처 참고
+                시간순이며 미기재는 뒤에 표시해요. AI를 사용하지 않는 샘플
+                추천입니다.
               </p>
             )}
             {visible.length > 0 ? (
@@ -535,7 +541,7 @@ function RecipeCard({
   dictionary: IngredientDictionary;
 }) {
   const ingredientNames = canonicalizeIngredientNames(
-    recipe.ingredients,
+    recipeIngredientNames(recipe),
     dictionary,
   );
   return (
@@ -548,9 +554,9 @@ function RecipeCard({
         >
           <DishIllustration kind={recipe.illustration} />
         </button>
-        <span className="time-badge">
+        <span className="time-badge" title={formatRecipeTime(recipe)}>
           <Clock3 size={12} />
-          {recipe.minutes}분
+          {formatRecipeTime(recipe, true)}
         </span>
         <button
           className={`save-button ${saved ? "is-saved" : ""}`}
@@ -586,122 +592,5 @@ function RecipeCard({
         </div>
       </div>
     </article>
-  );
-}
-
-function RecipeDialog({
-  recipe,
-  dictionary,
-  pantry,
-  saved,
-  ready,
-  onSave,
-  onClose,
-}: {
-  recipe: Recipe;
-  dictionary: IngredientDictionary;
-  pantry: string[];
-  saved: boolean;
-  ready: boolean;
-  onSave: () => void;
-  onClose: () => void;
-}) {
-  const ref = useRef<HTMLDialogElement>(null);
-  const { matched } = matchIngredients(recipe, pantry, dictionary);
-  const ingredientNames = canonicalizeIngredientNames(
-    recipe.ingredients,
-    dictionary,
-  );
-  useEffect(() => {
-    const dialog = ref.current;
-    dialog?.showModal();
-    const original = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      dialog?.close();
-      document.body.style.overflow = original;
-    };
-  }, []);
-  return (
-    <dialog
-      className="recipe-dialog"
-      ref={ref}
-      onClose={onClose}
-      aria-labelledby="detail-title"
-      onClick={(event) => {
-        if (event.target === event.currentTarget) ref.current?.close();
-      }}
-    >
-      <div className="dialog-content">
-        <div
-          className="detail-visual"
-          style={{ backgroundColor: recipe.color }}
-        >
-          <DishIllustration kind={recipe.illustration} />
-          <button
-            className="dialog-close"
-            aria-label="레시피 닫기"
-            onClick={() => ref.current?.close()}
-          >
-            <X size={21} />
-          </button>
-        </div>
-        <div className="detail-body">
-          <span className="section-kicker">
-            {recipe.category} · {recipe.difficulty}
-          </span>
-          <h2 id="detail-title">{recipe.title}</h2>
-          <p>{recipe.description}</p>
-          <div className="detail-meta">
-            <span>
-              <Clock3 size={16} />
-              {recipe.minutes}분
-            </span>
-            <span>
-              <Users size={16} />
-              {recipe.servings}인분
-            </span>
-            <button
-              className="detail-save"
-              disabled={!ready}
-              aria-pressed={saved}
-              onClick={onSave}
-            >
-              <Bookmark size={17} fill={saved ? "currentColor" : "none"} />
-              {saved ? "저장됨" : "레시피 저장"}
-            </button>
-          </div>
-          <h3>준비할 재료</h3>
-          <p className="form-hint">
-            초록색은 내 냉장고에 있는 재료예요. 분량과 양념은 조리 순서에서
-            확인해 주세요.
-          </p>
-          <div className="detail-ingredients">
-            {ingredientNames.map((name) => (
-              <span
-                key={name}
-                className={matched.includes(name) ? "available" : ""}
-              >
-                {matched.includes(name) && <Check size={13} />}
-                {name}
-              </span>
-            ))}
-          </div>
-          <h3>차근차근, 만들어볼까요?</h3>
-          <ol className="recipe-steps">
-            {recipe.steps.map((step, index) => (
-              <li key={step}>
-                <span>{String(index + 1).padStart(2, "0")}</span>
-                <p>{step}</p>
-              </li>
-            ))}
-          </ol>
-          <div className="recipe-tip">
-            <Sprout size={19} />
-            <p>입맛에 맞게 간을 조절해요. 오늘의 한 끼도 맛있게 드세요!</p>
-          </div>
-        </div>
-      </div>
-    </dialog>
   );
 }
