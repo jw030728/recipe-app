@@ -68,8 +68,8 @@ describe("로컬 식재료 사전", () => {
   });
   it("현재 샘플 레시피의 모든 재료를 사전에서 찾을 수 있다", () => {
     for (const recipe of sampleRecipes) {
-      for (const name of recipe.ingredients)
-        expect(dictionary.resolve(name), name).toBeDefined();
+      for (const item of recipe.ingredients)
+        expect(dictionary.resolve(item.name), item.name).toBeDefined();
     }
   });
   it("Repository 결과를 변경해도 로컬 원본에 영향을 주지 않는다", async () => {

@@ -9,6 +9,13 @@ import { createIngredientDictionary } from "../ingredients/dictionary";
 import { localIngredients } from "../ingredients/data/local-ingredients";
 import type { Recipe, RecipeCategory } from "./types";
 const dictionary = createIngredientDictionary(localIngredients);
+const items = (names: string[]) =>
+  names.map((name, index) => ({
+    ...sampleRecipes[0].ingredients[0],
+    id: `test-${index}`,
+    name,
+    ingredientId: dictionary.resolve(name)?.id ?? "custom",
+  }));
 const filterRecipes = (
   recipes: Recipe[],
   query: string,
@@ -24,7 +31,7 @@ describe("레시피 탐색", () => {
     expect(
       filterRecipes(sampleRecipes, "계란", "전체").map((recipe) => recipe.id),
     ).toEqual(["kimchi-rice", "egg-toast", "green-rice"]);
-    const recipe = { ...sampleRecipes[0], ingredients: ["돈육"] };
+    const recipe = { ...sampleRecipes[0], ingredients: items(["돈육"]) };
     expect(filterRecipes([recipe], "돼지고기", "한식")).toEqual([recipe]);
   });
   it("제목과 재료 검색을 종류 필터와 함께 적용한다", () => {
@@ -51,7 +58,13 @@ describe("재료 기반 샘플 추천", () => {
   it("표준 명칭으로 비교하고 레시피와 냉장고 양쪽의 동의어를 중복 집계하지 않는다", () => {
     const recipe = {
       ...sampleRecipes[0],
-      ingredients: ["계란", "달걀", "돈육", "돼지고기", "직접 기른 허브"],
+      ingredients: items([
+        "계란",
+        "달걀",
+        "돈육",
+        "돼지고기",
+        "직접 기른 허브",
+      ]),
     };
     const result = matchIngredients(recipe, [
       "달걀",
@@ -80,8 +93,16 @@ describe("재료 기반 샘플 추천", () => {
       "달걀",
     ]);
     expect(match.matched).toEqual(["김치", "달걀"]);
-    expect(match.missing).toEqual(["밥", "대파", "참기름"]);
-    expect(match.ratio).toBe(2 / 5);
+    expect(match.missing).toEqual([
+      "밥",
+      "대파",
+      "참기름",
+      "식용유",
+      "고추장",
+      "김칫국물",
+      "참깨",
+    ]);
+    expect(match.ratio).toBe(2 / 9);
   });
   it("일치율 우선, 동률이면 조리 시간순으로 정렬하며 원본은 보존한다", () => {
     const original = sampleRecipes.map((r) => r.id);
@@ -94,6 +115,13 @@ describe("재료 기반 샘플 추천", () => {
     expect(results[0].id).toBe("green-rice");
     expect(sampleRecipes.map((r) => r.id)).toEqual(original);
     const empty = recommendRecipes(sampleRecipes, []);
-    expect(empty.map((r) => r.minutes)).toEqual([10, 10, 10, 15, 20, 25]);
+    expect(empty.map((r) => r.id)).toEqual([
+      "kimchi-rice",
+      "tofu-salad",
+      "egg-toast",
+      "garlic-pasta",
+      "tomato-pasta",
+      "green-rice",
+    ]);
   });
 });

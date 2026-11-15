@@ -1,6 +1,7 @@
 import type { Recipe, RecipeCategory } from "./types";
 import { canonicalizeIngredientNames } from "../ingredients/dictionary";
 import type { IngredientDictionary } from "../ingredients/types";
+import { ingredientNames } from "./presentation";
 
 export const normalize = (value: string) =>
   value.normalize("NFC").trim().toLocaleLowerCase("ko-KR");
@@ -20,11 +21,13 @@ export function filterRecipes(
   return recipes.filter(
     (recipe) =>
       (category === "전체" || recipe.category === category) &&
-      (normalize([recipe.title, ...recipe.ingredients].join(" ")).includes(
-        term,
-      ) ||
-        recipe.ingredients.some((name) => {
-          const ingredient = dictionary.resolve(name);
+      (normalize(
+        [recipe.title, ...recipe.ingredients.map((item) => item.name)].join(
+          " ",
+        ),
+      ).includes(term) ||
+        recipe.ingredients.some((item) => {
+          const ingredient = dictionary.resolve(item.name);
           return ingredient !== undefined && relatedIds.has(ingredient.id);
         })),
   );
@@ -36,7 +39,7 @@ export function matchIngredients(
   dictionary: IngredientDictionary,
 ) {
   const ingredients = canonicalizeIngredientNames(
-    recipe.ingredients,
+    ingredientNames(recipe),
     dictionary,
   );
   const available = new Set(pantry.map(dictionary.key));
@@ -58,6 +61,8 @@ export function recommendRecipes(
   return [...recipes].sort(
     (a, b) =>
       matchIngredients(b, pantry, dictionary).ratio -
-        matchIngredients(a, pantry, dictionary).ratio || a.minutes - b.minutes,
+        matchIngredients(a, pantry, dictionary).ratio ||
+      (a.time.referenceMinutes ?? Infinity) -
+        (b.time.referenceMinutes ?? Infinity),
   );
 }

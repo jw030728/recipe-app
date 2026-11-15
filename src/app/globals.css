@@ -932,7 +932,7 @@ input {
   margin: 0 0 20px;
 }
 .recipe-dialog {
-  width: min(600px, calc(100% - 32px));
+  width: min(680px, calc(100% - 32px));
   max-height: calc(100dvh - 40px);
   border: 0;
   padding: 0;
@@ -952,6 +952,22 @@ input {
   height: 220px;
   display: grid;
   place-items: center;
+}
+.detail-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 14px;
+  background: #fffefa;
+  border-bottom: 1px solid #e5e9da;
+  color: #6c7d60;
+  font-size: 12px;
+}
+.detail-toolbar .dialog-close {
+  position: static;
 }
 .detail-visual > svg {
   height: 100%;
@@ -1020,70 +1036,247 @@ input {
 .detail-body > .form-hint {
   font-size: 11px;
 }
-.detail-ingredients {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 15px 0 28px;
-}
-.detail-ingredients span {
-  border: 1px solid #e2e4d9;
-  border-radius: 7px;
-  padding: 7px 10px;
-  color: #818975;
+.serving-label {
   font-size: 12px;
+  font-weight: 500;
+  color: #758167;
+  margin-left: 7px;
+}
+.cooking-guide {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 15px;
+  border-radius: 10px;
+  background: #edf1e5;
+  color: #49633c;
+  margin-bottom: 22px;
+}
+.cooking-guide > svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.cooking-guide strong {
+  font-size: 13px;
+}
+.cooking-guide p {
+  font-size: 12px;
+  line-height: 1.8;
+  margin: 5px 0 0;
+}
+.ingredient-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  margin: 16px 0;
+  font-size: 13px;
+}
+.ingredient-table thead {
+  color: #747e68;
+  background: #f1f2e9;
+  font-size: 11px;
+}
+.ingredient-table th,
+.ingredient-table td {
+  text-align: left;
+  vertical-align: top;
+  padding: 13px 11px;
+  border-bottom: 1px solid #e8ebdf;
+  overflow-wrap: anywhere;
+}
+.ingredient-table th:first-child {
+  width: 43%;
+}
+.ingredient-table tbody th {
+  font-weight: 500;
+}
+.ingredient-table td {
+  color: #68745c;
+  line-height: 1.8;
+}
+.ingredient-table tr.available {
+  background: #f1f6e9;
+}
+.ingredient-name {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
+  font-weight: 600;
+  line-height: 1.7;
 }
-.detail-ingredients .available {
-  background: #edf2e4;
-  border-color: #d9e5c7;
+.ingredient-name svg {
+  flex-shrink: 0;
   color: #527043;
+}
+.ingredient-quantity {
+  display: block;
+  margin-top: 5px;
+  color: #536f42;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.ingredient-quantity small {
+  font-size: 10px;
+}
+.measurement-guide,
+.recipe-sources {
+  padding: 14px;
+  margin: 18px 0;
+  border: 1px solid #e2e7d7;
+  background: #f8f9f0;
+  border-radius: 9px;
+}
+.measurement-guide summary,
+.recipe-sources summary {
+  min-height: 44px;
+  padding: 11px 0;
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 13px;
+}
+.measurement-guide summary:focus-visible,
+.recipe-sources summary:focus-visible {
+  outline: 3px solid var(--orange);
+  outline-offset: 2px;
+}
+.measurement-guide p,
+.recipe-sources p {
+  font-size: 12px;
+  line-height: 1.9;
+  color: #6c775e;
+  margin: 10px 0;
 }
 .recipe-steps {
   list-style: none;
   padding: 0;
-}
-.recipe-steps li {
-  display: flex;
-  gap: 15px;
   margin: 20px 0;
 }
-.recipe-steps li > span {
+.recipe-steps > li {
+  display: block;
+  padding: 20px 17px;
+  margin: 0 0 20px;
+  border: 1px solid #e2e7d8;
+  border-radius: 12px;
+  background: #fffefa;
+}
+.step-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 13px;
+}
+.step-number {
   display: grid;
   place-items: center;
-  font-size: 11px;
-  width: 28px;
-  height: 28px;
-  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
   border-radius: 50%;
-  background: #eeefe5;
-  color: #7a8c64;
+  flex-shrink: 0;
+  color: #547545;
+  background: #ebf0df;
+  font-size: 12px;
+  font-weight: 600;
 }
-.recipe-steps p {
-  margin: 2px 0 0;
-  line-height: 1.85;
-  color: #616c56;
-  font-size: 13px;
+.step-header h4 {
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 1.7;
+  margin: 0;
 }
-.recipe-tip {
+.step-meta {
   display: flex;
-  gap: 10px;
-  align-items: center;
-  background: #f4f2e8;
-  color: #8b8365;
-  padding: 14px;
-  border-radius: 9px;
-  margin-top: 26px;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-bottom: 9px;
 }
-.recipe-tip svg {
+.step-meta span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 9px;
+  border-radius: 6px;
+  background: #f2f1e8;
+  color: #766c4c;
+  font-size: 12px;
+}
+.step-meta svg {
   flex-shrink: 0;
 }
-.recipe-tip p {
+.step-context {
   font-size: 11px;
-  line-height: 1.8;
+  line-height: 1.9;
+  color: #758168;
+  margin: 9px 0 15px;
+}
+.step-instructions p {
+  font-size: 15px;
+  line-height: 1.95;
+  margin: 12px 0;
+  color: #3c4e32;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.step-doneness {
+  display: flex;
+  gap: 8px;
+  padding: 13px;
+  background: #edf4e5;
+  border-radius: 8px;
+  color: #49623a;
+  margin-top: 17px;
+}
+.step-doneness > svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.step-doneness strong {
+  font-size: 12px;
+}
+.step-doneness p {
+  margin: 5px 0 0;
+  font-size: 13px;
+  line-height: 1.9;
+}
+.step-caution {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 11px;
+  background: #faf0df;
+  color: #896332;
+  border-radius: 7px;
+  margin-top: 10px;
+}
+.step-caution svg {
+  flex-shrink: 0;
+  margin-top: 3px;
+}
+.step-caution p {
   margin: 0;
+  font-size: 12px;
+  line-height: 1.9;
+}
+.step-source {
+  display: block;
+  font-size: 10px;
+  line-height: 1.7;
+  color: #8b927e;
+  margin-top: 12px;
+}
+.source-links {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.source-links a {
+  color: #446638;
+  font-size: 12px;
+  line-height: 1.8;
+  min-height: 44px;
+  padding: 10px 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
 }
 
 @media (min-width: 1280px) {
@@ -1505,6 +1698,7 @@ input {
     font-size: 12px;
   }
   .detail-meta {
+    flex-wrap: wrap;
     gap: 13px;
     font-size: 11px;
   }

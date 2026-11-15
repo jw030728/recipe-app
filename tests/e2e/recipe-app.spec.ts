@@ -107,7 +107,7 @@ test("내 재료의 변경이 샘플 추천 순서에 반영된다", async ({ pa
   await expect(page.getByRole("article").first()).toContainText(
     "대파 달걀 볶음밥",
   );
-  await expect(page.getByRole("article").first()).toContainText("재료 4/4개");
+  await expect(page.getByRole("article").first()).toContainText("재료 4/7개");
   await expect(
     page.getByText("AI를 사용하지 않는 샘플 추천입니다.", { exact: false }),
   ).toBeVisible();
@@ -127,7 +127,11 @@ test("레시피 상세와 저장, Escape 닫기, 포커스 복귀가 동작한�
   await expect(
     dialog.getByRole("heading", { name: "준비할 재료" }),
   ).toBeVisible();
-  await expect(dialog.getByRole("listitem")).toHaveCount(4);
+  await expect(
+    dialog
+      .getByRole("list", { name: "차근차근, 만들어볼까요?" })
+      .getByRole("listitem"),
+  ).toHaveCount(5);
   await dialog
     .getByRole("button", { name: "레시피 저장", exact: true })
     .click();

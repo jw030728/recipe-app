@@ -179,12 +179,14 @@ test("동의어가 레시피 검색·재료 일치율·상세 재료 표시에 �
   const kimchi = page
     .getByRole("article")
     .filter({ hasText: "반숙 달걀 김치볶음밥" });
-  await expect(kimchi).toContainText("재료 1/5개");
+  await expect(kimchi).toContainText("재료 1/9개");
   await kimchi
     .getByRole("button", { name: "반숙 달걀 김치볶음밥 레시피 보기" })
     .click();
   await expect(
-    page.getByRole("dialog").locator(".detail-ingredients .available"),
+    page
+      .getByRole("dialog")
+      .locator(".detail-ingredients .available .ingredient-name"),
   ).toHaveText("달걀");
 });
 
