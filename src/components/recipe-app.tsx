@@ -1,6 +1,9 @@
 "use client";
 
 import { useCallback, useMemo, useState } from "react";
+import Link from "next/link";
+import { useAccount } from "./account-provider";
+import { isSavedIds } from "@/features/account/domain";
 import {
   ArrowDownWideNarrow,
   ArrowRight,
@@ -54,19 +57,19 @@ const categories: (RecipeCategory | "전체")[] = [
   "양식",
   "간단요리",
 ];
-const isSavedIds = (value: unknown): value is string[] =>
-  Array.isArray(value) &&
-  value.length <= 1000 &&
-  value.every((id) => typeof id === "string");
 const emptySaved: string[] = [];
 
-export function RecipeApp({
-  recipes,
-  ingredients,
-}: {
-  recipes: Recipe[];
-  ingredients: Ingredient[];
-}) {
+type RecipeAppProps = { recipes: Recipe[]; ingredients: Ingredient[] };
+
+export function RecipeApp(props: RecipeAppProps) {
+  const account = useAccount();
+  // Draft inputs and dialogs must not survive an account change in another tab.
+  return <RecipeAppContent key={account.identity ?? "guest"} {...props} />;
+}
+
+function RecipeAppContent({ recipes, ingredients }: RecipeAppProps) {
+  const account = useAccount();
+  const guest = account.status === "guest";
   const dictionary = useMemo(
     () => createIngredientDictionary(ingredients),
     [ingredients],
@@ -83,13 +86,34 @@ export function RecipeApp({
   const [ingredient, setIngredient] = useState("");
   const [formError, setFormError] = useState("");
   const [notice, setNotice] = useState("");
-  const pantry = useLocalStorage(
+  const localPantry = useLocalStorage(
     "hankki:pantry:v1",
     initialPantry,
     isPantry,
     restorePantry,
+    guest,
   );
-  const saved = useLocalStorage("hankki:saved:v1", emptySaved, isSavedIds);
+  const localSaved = useLocalStorage(
+    "hankki:saved:v1",
+    emptySaved,
+    isSavedIds,
+    undefined,
+    guest,
+  );
+  const pantry = {
+    value: guest ? localPantry.value : (account.data?.pantry ?? []),
+    ready:
+      !account.busy &&
+      (guest ? localPantry.ready : account.status === "authenticated"),
+    storageError: guest && localPantry.storageError,
+  };
+  const saved = {
+    value: guest ? localSaved.value : (account.data?.saved ?? []),
+    ready:
+      !account.busy &&
+      (guest ? localSaved.ready : account.status === "authenticated"),
+    storageError: guest && localSaved.storageError,
+  };
 
   const source =
     view === "saved"
@@ -107,13 +131,21 @@ export function RecipeApp({
     setNotice("");
   }
 
-  function toggleSave(recipe: Recipe) {
+  async function toggleSave(recipe: Recipe) {
     const exists = saved.value.includes(recipe.id);
-    saved.update(
-      exists
-        ? saved.value.filter((id) => id !== recipe.id)
-        : [...saved.value, recipe.id],
-    );
+    if (guest)
+      localSaved.update(
+        exists
+          ? saved.value.filter((id) => id !== recipe.id)
+          : [...saved.value, recipe.id],
+      );
+    else if (
+      !(await account.mutate({
+        action: exists ? "unsave-recipe" : "save-recipe",
+        recipeId: recipe.id,
+      }))
+    )
+      return;
     setNotice(
       exists
         ? `${recipe.title} 저장을 해제했어요.`
@@ -121,15 +153,26 @@ export function RecipeApp({
     );
   }
 
-  function submitIngredient(event: React.FormEvent<HTMLFormElement>) {
+  async function submitIngredient(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const result = addIngredient(pantry.value, ingredient, dictionary);
     setFormError(result.error ?? "");
     if (!result.error) {
-      pantry.update(result.items);
+      if (guest) localPantry.update(result.items);
+      else if (
+        !(await account.mutate({ action: "add-ingredient", name: ingredient }))
+      )
+        return;
       setIngredient("");
       setNotice("냉장고에 재료를 추가했어요.");
     }
+  }
+
+  async function removeIngredient(name: string) {
+    if (guest) localPantry.update(pantry.value.filter((item) => item !== name));
+    else if (!(await account.mutate({ action: "remove-ingredient", name })))
+      return;
+    setNotice(`${name} 재료를 삭제했어요.`);
   }
 
   return (
@@ -170,11 +213,43 @@ export function RecipeApp({
             </button>
           ))}
         </nav>
-        <span className="sample-badge">
-          <span />
-          샘플 모드
-        </span>
+        <div className="account-controls">
+          <span className="sample-badge">
+            <span />
+            샘플 레시피
+          </span>
+          <Link
+            className="account-nav-link"
+            href={guest ? "/auth" : "/account"}
+          >
+            {account.status === "loading"
+              ? "계정 확인 중"
+              : guest
+                ? "로그인"
+                : "내 계정"}
+          </Link>
+        </div>
       </header>
+
+      {account.message && (
+        <aside className="account-notice" role="alert">
+          {account.message}
+          <button
+            className="account-link-button"
+            onClick={() => {
+              void account.refresh();
+            }}
+          >
+            다시 확인
+          </button>
+          <Link href="/auth">로그인</Link>
+        </aside>
+      )}
+      {account.busy && (
+        <p className="account-notice" role="status">
+          내 계정에 저장하고 있어요…
+        </p>
+      )}
 
       <main id="main" className="main-content">
         {(pantry.storageError || saved.storageError) && (
@@ -291,7 +366,8 @@ export function RecipeApp({
                   <label htmlFor="ingredient">재료 추가</label>
                   <div className="input-row">
                     <IngredientAutocomplete
-                      value={ingredient}
+                      value={pantry.ready ? ingredient : ""}
+                      disabled={!pantry.ready}
                       onChange={(value) => {
                         setIngredient(value);
                         setFormError("");
@@ -330,10 +406,7 @@ export function RecipeApp({
                         aria-label={`${name} 삭제`}
                         disabled={!pantry.ready}
                         onClick={() => {
-                          pantry.update(
-                            pantry.value.filter((item) => item !== name),
-                          );
-                          setNotice(`${name} 재료를 삭제했어요.`);
+                          void removeIngredient(name);
                         }}
                       >
                         <X size={15} />
@@ -341,7 +414,7 @@ export function RecipeApp({
                     </span>
                   ))}
                 </div>
-                {pantry.value.length === 0 && (
+                {pantry.ready && pantry.value.length === 0 && (
                   <p className="pantry-empty">
                     냉장고가 비었어요. 첫 재료를 추가해 보세요.
                   </p>
@@ -502,11 +575,18 @@ export function RecipeApp({
           <span>
             <CookingPot size={16} /> 한끼씩, 더 맛있는 일상.
           </span>
-          <span>샘플 레시피 · 이 브라우저에만 저장돼요</span>
+          <span>
+            샘플 레시피 ·{" "}
+            {account.status === "authenticated"
+              ? "내 계정에 저장돼요"
+              : guest
+                ? "이 브라우저에만 저장돼요"
+                : "계정 연결 확인 중"}
+          </span>
         </footer>
       </main>
       <p className="sr-only" role="status">
-        {notice}
+        {pantry.ready || saved.ready ? notice : ""}
       </p>
       {selected && (
         <RecipeDialog

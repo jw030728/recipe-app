@@ -1742,3 +1742,157 @@ input {
     animation: none !important;
   }
 }
+
+/* Account screens use the same palette, spacing and mobile touch targets. */
+.account-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.account-nav-link,
+.account-home {
+  color: var(--green);
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 600;
+}
+.account-nav-link {
+  font-size: 12px;
+  white-space: nowrap;
+}
+.account-page {
+  width: min(100%, 600px);
+  margin: 24px auto 60px;
+  padding: 0 20px;
+}
+.account-panel {
+  padding: 28px;
+  background: #fffefa;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+.account-panel h1 {
+  margin: 10px 0 16px;
+  font-size: 25px;
+  letter-spacing: -1px;
+}
+.account-panel h2 {
+  font-size: 18px;
+}
+.account-panel p {
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+.account-email {
+  color: var(--muted);
+}
+.auth-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 24px 0;
+}
+.auth-tabs button {
+  min-height: 44px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--green);
+  border-radius: 8px;
+}
+.auth-tabs button[aria-pressed="true"] {
+  background: #edf0e6;
+  border-color: #b8c5ab;
+  font-weight: 700;
+}
+.auth-form {
+  display: grid;
+  gap: 16px;
+  margin: 20px 0;
+}
+.auth-form label {
+  display: grid;
+  gap: 8px;
+  font-weight: 600;
+}
+.auth-form input {
+  width: 100%;
+  min-height: 48px;
+  border: 1px solid #d5dccd;
+  border-radius: 8px;
+  padding: 10px 12px;
+  color: var(--dark);
+  background: #fff;
+  font-size: 16px;
+}
+.account-link-button {
+  min-height: 44px;
+  background: transparent;
+  border: 0;
+  color: var(--green);
+  padding: 10px 0;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.account-message {
+  background: #edf0e6;
+  color: var(--green);
+  padding: 12px;
+  border-radius: 8px;
+}
+.account-notice {
+  max-width: 1096px;
+  margin: 16px auto 0;
+  padding: 12px 20px;
+  background: #f5f2e9;
+  line-height: 1.8;
+}
+.account-notice a,
+.account-notice button {
+  margin-left: 12px;
+  color: var(--green);
+}
+.legacy-import {
+  margin: 28px 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.legacy-import > button {
+  display: flex;
+  margin-top: 12px;
+}
+.consent-label {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  line-height: 1.8;
+  padding: 12px 0;
+  cursor: pointer;
+}
+.consent-label input {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  margin-top: 2px;
+  accent-color: var(--green);
+}
+@media (max-width: 640px) {
+  .account-controls {
+    gap: 9px;
+  }
+  .account-nav-link {
+    font-size: 11px;
+  }
+  .account-panel {
+    padding: 22px 18px;
+  }
+  .account-panel h1 {
+    font-size: 23px;
+  }
+  .account-page {
+    margin-top: 10px;
+    padding: 0 16px;
+  }
+}

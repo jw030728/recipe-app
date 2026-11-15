@@ -1,11 +1,14 @@
 "use client";
 
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { createBrowserClient } from "@supabase/ssr";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { getSupabasePublicConfig } from "./env";
+import type { Database } from "./database.types";
+import { authCookieOptions } from "./cookie-options";
 
-let browserClient: SupabaseClient | undefined;
+let browserClient: SupabaseClient<Database> | undefined;
 
-// 브라우저에서 필요할 때 생성합니다. 기존 샘플 UI는 이 함수를 호출하지 않습니다.
+// 로그인·세션 갱신을 서버와 공유하는 쿠키 기반 브라우저 클라이언트입니다.
 export function createSupabaseBrowserClient() {
   if (typeof window === "undefined") {
     throw new Error(
@@ -14,7 +17,9 @@ export function createSupabaseBrowserClient() {
   }
   if (!browserClient) {
     const { url, publishableKey } = getSupabasePublicConfig();
-    browserClient = createClient(url, publishableKey);
+    browserClient = createBrowserClient<Database>(url, publishableKey, {
+      cookieOptions: authCookieOptions(),
+    });
   }
   return browserClient;
 }

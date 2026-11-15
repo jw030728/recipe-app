@@ -1,0 +1,62 @@
+// Describes the checked-in migration, not a claim that the remote DB was migrated.
+// Replace with Supabase-generated types after applying and reviewing the schema.
+type Table<Row, Insert, Update = Partial<Insert>> = {
+  Row: Row;
+  Insert: Insert;
+  Update: Update;
+  Relationships: [];
+};
+type Owned = { user_id: string; created_at: string };
+export type Profile = Owned & {
+  display_name: string | null;
+  updated_at: string;
+};
+export type Database = {
+  public: {
+    Tables: {
+      profiles: Table<
+        Profile,
+        { user_id: string; display_name?: string | null }
+      >;
+      pantry_items: Table<
+        Owned & {
+          ingredient_key: string;
+          ingredient_id: string | null;
+          name: string;
+          updated_at: string;
+        },
+        {
+          user_id: string;
+          name: string;
+          ingredient_key?: string;
+          ingredient_id?: string | null;
+        }
+      >;
+      saved_recipes: Table<
+        Owned & { recipe_id: string },
+        { user_id: string; recipe_id: string }
+      >;
+      browser_imports: Table<
+        Owned & { import_id: string },
+        { user_id: string; import_id: string }
+      >;
+      ingredient_definitions: Table<
+        { id: string; canonical_name: string; aliases: string[] },
+        { id: string; canonical_name: string; aliases?: string[] }
+      >;
+    };
+    Views: { [_ in never]: never };
+    Functions: {
+      import_browser_data: {
+        Args: {
+          p_import_id: string;
+          p_pantry: string[];
+          p_saved_recipe_ids: string[];
+        };
+        Returns: { already_imported: boolean };
+      };
+    };
+    Enums: { [_ in never]: never };
+    CompositeTypes: { [_ in never]: never };
+  };
+};

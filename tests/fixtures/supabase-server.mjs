@@ -1,0 +1,247 @@
+// HTTP test double for SDK/cookie/UI integration ONLY. Not a hosted Auth/RLS test.
+// Runs on loopback, outside the app; production code has no test bypass or admin route.
+import http from "node:http";
+import { randomUUID } from "node:crypto";
+import { localIngredients } from "../../src/features/ingredients/data/local-ingredients.ts";
+import { createIngredientDictionary } from "../../src/features/ingredients/dictionary.ts";
+const dictionary = createIngredientDictionary(localIngredients);
+const port = 54329;
+let users, records, tokens, imports, controls;
+function reset() {
+  users = new Map([
+    [
+      "a@hankki.test",
+      {
+        id: "11111111-1111-4111-8111-111111111111",
+        email: "a@hankki.test",
+        password: "Test-password-123",
+        confirmed: true,
+      },
+    ],
+    [
+      "b@hankki.test",
+      {
+        id: "22222222-2222-4222-8222-222222222222",
+        email: "b@hankki.test",
+        password: "Test-password-123",
+        confirmed: true,
+      },
+    ],
+    [
+      "unconfirmed@hankki.test",
+      {
+        id: "33333333-3333-4333-8333-333333333333",
+        email: "unconfirmed@hankki.test",
+        password: "Test-password-123",
+        confirmed: false,
+      },
+    ],
+  ]);
+  records = new Map();
+  tokens = new Map();
+  imports = new Set();
+  controls = { schemaMissing: false, expired: false };
+}
+reset();
+function userBody(user) {
+  return {
+    id: user.id,
+    email: user.email,
+    aud: "authenticated",
+    role: "authenticated",
+    app_metadata: { provider: "email", providers: ["email"] },
+    user_metadata: {},
+    identities: [],
+    email_confirmed_at: user.confirmed ? "2026-01-01T00:00:00Z" : null,
+    created_at: "2026-01-01T00:00:00Z",
+    updated_at: "2026-01-01T00:00:00Z",
+  };
+}
+function dataFor(user) {
+  if (!records.has(user.id))
+    records.set(user.id, {
+      profile: { display_name: null },
+      pantry: [],
+      saved: [],
+    });
+  return records.get(user.id);
+}
+function session(user) {
+  const exp = Math.floor(Date.now() / 1000) + 3600;
+  const encode = (value) =>
+    Buffer.from(JSON.stringify(value)).toString("base64url");
+  const token = `${encode({ alg: "HS256", typ: "JWT" })}.${encode({ sub: user.id, aud: "authenticated", role: "authenticated", exp, iat: exp - 3600, iss: `http://127.0.0.1:${port}/auth/v1` })}.${Buffer.from(randomUUID()).toString("base64url")}`;
+  tokens.set(token, user);
+  controls.expired = false;
+  return {
+    access_token: token,
+    refresh_token: `refresh-${user.id}`,
+    expires_in: 3600,
+    expires_at: exp,
+    token_type: "bearer",
+    user: userBody(user),
+  };
+}
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url, `http://127.0.0.1:${port}`);
+  const send = (status, body) => {
+    res.writeHead(status, {
+      "Content-Type": "application/json",
+      "Access-Control-Allow-Origin": "http://127.0.0.1:3101",
+      "Access-Control-Allow-Headers":
+        "authorization, apikey, content-type, x-client-info, x-supabase-api-version",
+      "Access-Control-Allow-Methods": "GET,POST,PUT,PATCH,DELETE,OPTIONS",
+      "Cache-Control": "no-store",
+    });
+    res.end(body === undefined ? "" : JSON.stringify(body));
+  };
+  if (req.method === "OPTIONS") return send(204);
+  let body = {};
+  try {
+    let raw = "";
+    for await (const chunk of req) raw += chunk;
+    if (raw) body = JSON.parse(raw);
+  } catch {
+    return send(400, { message: "invalid fixture JSON" });
+  }
+  if (url.pathname === "/__test/ready") return send(200, { ready: true });
+  if (url.pathname === "/__test/reset") {
+    reset();
+    return send(200, { ok: true });
+  }
+  if (url.pathname === "/__test/control") {
+    Object.assign(controls, body);
+    return send(200, { ok: true });
+  }
+  const token = req.headers.authorization?.replace(/^Bearer /, "");
+  const current = controls.expired ? null : tokens.get(token);
+  const fail = (code = "invalid_credentials", status = 400) =>
+    send(status, { code, error_code: code, msg: code, message: code });
+  if (url.pathname === "/auth/v1/settings")
+    return send(200, { external: {}, disable_signup: false });
+  if (url.pathname === "/auth/v1/token") {
+    const grant = url.searchParams.get("grant_type");
+    let user;
+    if (grant === "password") {
+      user = users.get(body.email);
+      if (!user || user.password !== body.password) return fail();
+      if (!user.confirmed) return fail("email_not_confirmed");
+    } else if (grant === "refresh_token") {
+      if (controls.expired) return fail("refresh_token_not_found");
+      user = [...users.values()].find(
+        (u) => `refresh-${u.id}` === body.refresh_token,
+      );
+    } else if (
+      grant === "pkce" &&
+      body.auth_code === "valid-code" &&
+      body.code_verifier
+    )
+      user = users.get("a@hankki.test");
+    if (!user) return fail("bad_code_verifier");
+    return send(200, session(user));
+  }
+  if (url.pathname === "/auth/v1/signup") {
+    const user = {
+      id: randomUUID(),
+      email: body.email,
+      password: body.password,
+      confirmed: false,
+    };
+    users.set(body.email, user);
+    return send(200, userBody(user));
+  }
+  if (url.pathname === "/auth/v1/recover" || url.pathname === "/auth/v1/resend")
+    return send(200, {});
+  if (url.pathname === "/auth/v1/verify") {
+    if (body.token_hash === "expired") return fail("otp_expired", 403);
+    const user =
+      body.token_hash === "signup-new"
+        ? users.get("new@hankki.test")
+        : users.get("a@hankki.test");
+    if (!user || !["signup", "recovery"].includes(body.type))
+      return fail("otp_expired", 403);
+    user.confirmed = true;
+    return send(200, session(user));
+  }
+  if (url.pathname === "/auth/v1/user") {
+    if (!current) return fail("bad_jwt", 401);
+    if (req.method === "PUT")
+      current.password = body.password ?? current.password;
+    return send(200, userBody(current));
+  }
+  if (url.pathname === "/auth/v1/logout") {
+    tokens.delete(token);
+    return send(204);
+  }
+  if (!url.pathname.startsWith("/rest/v1/"))
+    return send(404, { message: "Unknown fixture endpoint" });
+  if (!current) return fail("bad_jwt", 401);
+  if (controls.schemaMissing)
+    return send(404, { code: "PGRST205", message: "fixture missing schema" });
+  const data = dataFor(current);
+  const table = url.pathname.slice("/rest/v1/".length);
+  if (table === "rpc/import_browser_data") {
+    const key = `${current.id}:${body.p_import_id}`;
+    if (imports.has(key)) return send(200, { already_imported: true });
+    const pantry = [
+      ...new Set([
+        ...data.pantry,
+        ...body.p_pantry.map((n) => dictionary.canonicalize(n)),
+      ]),
+    ];
+    if (pantry.length > 50)
+      return send(400, { code: "23514", message: "fixture pantry limit" });
+    data.pantry = pantry;
+    data.saved = [...new Set([...data.saved, ...body.p_saved_recipe_ids])];
+    imports.add(key);
+    return send(200, { already_imported: false });
+  }
+  const filter = url.searchParams.get("user_id");
+  if (filter && filter !== `eq.${current.id}`) return send(200, []);
+  if (req.method === "GET") {
+    if (table === "profiles") return send(200, [data.profile]);
+    if (table === "pantry_items")
+      return send(
+        200,
+        data.pantry.map((name) => ({ name })),
+      );
+    if (table === "saved_recipes")
+      return send(
+        200,
+        data.saved.map((recipe_id) => ({ recipe_id })),
+      );
+  }
+  if (req.method === "POST") {
+    if (body.user_id !== current.id) return send(403, { code: "42501" });
+    if (table === "profiles") data.profile.display_name = body.display_name;
+    if (table === "pantry_items")
+      data.pantry = [
+        ...new Set([...data.pantry, dictionary.canonicalize(body.name)]),
+      ];
+    if (table === "saved_recipes")
+      data.saved = [...new Set([...data.saved, body.recipe_id])];
+    return send(201);
+  }
+  if (req.method === "DELETE") {
+    if (table === "pantry_items") {
+      const nameFilter = url.searchParams.get("name");
+      data.pantry = data.pantry.filter((name) =>
+        nameFilter
+          ? `eq.${name}` !== nameFilter
+          : `eq.${dictionary.key(name)}` !==
+            url.searchParams.get("ingredient_key"),
+      );
+    }
+    if (table === "saved_recipes")
+      data.saved = data.saved.filter(
+        (id) => `eq.${id}` !== url.searchParams.get("recipe_id"),
+      );
+    return send(204);
+  }
+  return send(404, { message: "Unknown fixture operation" });
+});
+server.listen(port, "127.0.0.1", () =>
+  console.log("Auth integration HTTP fixture ready on loopback."),
+);
+for (const signal of ["SIGTERM", "SIGINT"])
+  process.on(signal, () => server.close(() => process.exit(0)));
