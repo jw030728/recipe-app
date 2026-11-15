@@ -12,9 +12,12 @@ import {
   X,
 } from "lucide-react";
 import type { IngredientDictionary } from "@/features/ingredients/types";
-import type { Recipe } from "@/features/recipes/types";
+import type { Recipe, RecipeIngredient } from "@/features/recipes/types";
 import {
-  formatQuantity,
+  formatMeasurement,
+  measurementProse,
+} from "@/features/recipes/measurement";
+import {
   formatRecipeTime,
   formatStepTime,
   heatLabels,
@@ -39,6 +42,37 @@ interface Props {
   ready: boolean;
   onSave(): void;
   onClose(): void;
+}
+
+function MeasurementAmount({ item }: { item: RecipeIngredient }) {
+  const display = formatMeasurement(item.quantity, item.unit, item.measurement);
+  const values =
+    typeof item.quantity === "number"
+      ? [item.quantity]
+      : item.quantity && typeof item.quantity === "object"
+        ? [item.quantity.min, item.quantity.max]
+        : [];
+  const splitEgg =
+    item.ingredientId === "egg" &&
+    item.unit === "개" &&
+    values.some(
+      (value) =>
+        Number.isFinite(value) && value > 0 && !Number.isInteger(value),
+    );
+  return (
+    <>
+      <span className="measurement-value">{display.text}</span>
+      {display.equivalent && (
+        <span className="measurement-equivalent">({display.equivalent})</span>
+      )}
+      {splitEgg && (
+        <span className="measurement-note">
+          나눠 쓸 때는 풀어 고르게 섞어 계량하세요. 모양을 유지하는 조리는
+          나누기 어려워요.
+        </span>
+      )}
+    </>
+  );
 }
 
 export function RecipeDialog(props: Props) {
@@ -151,7 +185,7 @@ function RecipeDialogContent({
           </div>
           <p id={`${servingsId}-help`} className="form-hint">
             선택한 인분은 이 화면에서만 사용해요. 다른 레시피를 열거나 다시 열면
-            기준 분량으로 돌아가요. 소수 분량은 표시용으로 반올림할 수 있어요.
+            기준 분량으로 돌아가요. 근사 표시에는 ‘약’을 붙여요.
           </p>
           {selectedServings !== baseServings && (
             <p className="recipe-servings-note" role="status">
@@ -208,7 +242,7 @@ function RecipeDialogContent({
                           {dictionary.canonicalize(item.name)}
                         </span>
                         <span className="ingredient-quantity">
-                          {formatQuantity(item)}
+                          <MeasurementAmount item={item} />
                           {item.optional && <small> · 선택</small>}
                         </span>
                       </th>
@@ -222,12 +256,18 @@ function RecipeDialogContent({
           <details className="measurement-guide">
             <summary>계량 기준과 준비 도구</summary>
             {recipe.measurementNotes.map((note) => (
-              <p key={note}>{note}</p>
+              <p key={note}>{measurementProse(note)}</p>
             ))}
             <p>
-              <strong>준비 도구</strong> · {recipe.equipment.join(" · ")}
+              <strong>준비 도구</strong> ·{" "}
+              {recipe.equipment.map(measurementProse).join(" · ")}
             </p>
           </details>
+          <p className="form-hint measurement-help">
+            컵은 원문 기준의 부피를 괄호에 함께 표시해요. 작은 컵 분량은 mL로
+            안내하며, 기준을 모르는 컵과 재료의 무게·부피는 임의 환산하지
+            않아요.
+          </p>
           <h3 id="cooking-steps-heading">차근차근, 만들어볼까요?</h3>
           <p className="form-hint">
             출처에서 시간을 제시하지 않은 단계는 ‘완료 상태 기준’으로
@@ -307,7 +347,7 @@ function RecipeDialogContent({
                     target="_blank"
                     rel="noopener noreferrer"
                   >
-                    {source.publisher} · {source.title}
+                    {source.publisher} · {measurementProse(source.title)}
                   </a>
                 ) : null;
               })}

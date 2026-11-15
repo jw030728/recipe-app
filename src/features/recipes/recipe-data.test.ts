@@ -112,7 +112,7 @@ describe("초보자 조리 데이터 계약", () => {
       formatQuantity(
         sampleRecipes[0].ingredients.find((item) => item.id === "juice")!,
       ),
-    ).toBe("¼ 미국컵");
+    ).toBe("¼컵(약 59mL)");
     expect(formatQuantity(sampleRecipes[1].ingredients[0])).toBe("200g");
     expect(
       formatStepTime(

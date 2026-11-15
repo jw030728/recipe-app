@@ -1,5 +1,5 @@
 import type { Recipe, RecipeIngredient, RecipeStep } from "./types";
-import { formatIngredientQuantity } from "./servings";
+import { formatIngredientQuantity } from "./measurement";
 
 export const ingredientNames = (recipe: Recipe) =>
   recipe.ingredients
@@ -7,7 +7,7 @@ export const ingredientNames = (recipe: Recipe) =>
     .map((item) => item.name);
 
 export function formatQuantity(item: RecipeIngredient): string {
-  return formatIngredientQuantity(item.quantity, item.unit);
+  return formatIngredientQuantity(item.quantity, item.unit, item.measurement);
 }
 
 export function formatRecipeTime(recipe: Recipe, compact = false): string {
