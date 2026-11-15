@@ -54,7 +54,9 @@ try {
   let ready = false;
   for (let i = 0; i < 60; i++) {
     try {
-      docker(["exec", name, "pg_isready", "-U", "postgres"]);
+      // The image starts/stops a temporary socket-only server while initializing.
+      // Require TCP readiness so tests only use the final PostgreSQL process.
+      docker(["exec", name, "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]);
       ready = true;
       break;
     } catch {
