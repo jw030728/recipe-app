@@ -39,3 +39,23 @@
 .ingredient-quantity {
   overflow-wrap: anywhere;
 }
+.measurement-value {
+  display: inline;
+}
+.measurement-equivalent {
+  display: block;
+  font-size: 12px;
+  line-height: 1.7;
+  font-weight: 400;
+}
+.measurement-note {
+  display: block;
+  margin-top: 7px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.7;
+}
+.measurement-help {
+  line-height: 1.8;
+}

@@ -1,7 +1,21 @@
 export type RecipeCategory = "한식" | "양식" | "간단요리";
 
 export type IngredientUnit =
-  "g" | "ml" | "개" | "쪽" | "장" | "대" | "큰술" | "작은술" | "미국컵";
+  | "g"
+  | "ml"
+  | "mL"
+  | "개"
+  | "쪽"
+  | "장"
+  | "대"
+  | "큰술"
+  | "작은술"
+  | "미국컵"
+  | "US cup"
+  | "한국 계량컵"
+  | "한국식 계량컵"
+  | "cup"
+  | "컵";
 
 // Use structured numeric ranges for quantities that can be scaled reliably.
 // Qualitative/source expressions remain strings and are displayed unchanged.
@@ -15,6 +29,8 @@ export interface RecipeIngredient {
   quantity?: IngredientQuantity;
   // An empty unit is valid for a standalone source expression such as "약간".
   unit: IngredientUnit | "";
+  // Optional source-defined cup volume for future recipe adapters; no inferred density.
+  measurement?: { cupMilliliters?: number };
   preparation: string;
   optional?: boolean;
   pantryRelevant?: boolean;

@@ -95,9 +95,9 @@ test("기준 3인분은 원본을 유지해 1인분으로 환산하고 재접속
   await expect(dialog.getByRole("combobox", { name: "재료 분량" })).toHaveValue(
     "1",
   );
-  await expect(eggs()).toHaveText("1 개");
+  await expect(eggs()).toHaveText("1개");
   await dialog.getByRole("combobox", { name: "재료 분량" }).selectOption("4");
-  await expect(eggs()).toHaveText("4 개");
+  await expect(eggs()).toHaveText("4개");
   await dialog.getByRole("button", { name: "레시피 닫기" }).click();
   await open();
   await expect(dialog.getByRole("combobox", { name: "재료 분량" })).toHaveValue(

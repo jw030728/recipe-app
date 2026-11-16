@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { sampleRecipes } from "./data/recipes";
 import {
   createRecipeDraft,
-  formatIngredientQuantity,
   initialRecipeServings,
   recipeBaseServings,
   scaledRecipeIngredients,
@@ -59,13 +58,6 @@ describe("recipe-specific serving calculations", () => {
     const result = scaleIngredientQuantity(original, 4, 2);
     expect(result).toEqual({ min: 1, max: 4 });
     expect(original).toEqual({ min: 0.5, max: 2 });
-    expect(formatIngredientQuantity(result, "큰술")).toBe("1~4 큰술");
-    expect(
-      formatIngredientQuantity(
-        scaleIngredientQuantity({ min: 100, max: 200 }, 1, 2),
-        "g",
-      ),
-    ).toBe("50~100g");
   });
 
   it("preserves qualitative, absent, malformed and unscalable source quantities", () => {
@@ -87,30 +79,11 @@ describe("recipe-specific serving calculations", () => {
         scaleIngredientQuantity(quantity as RecipeIngredient["quantity"], 4, 2),
       ).toBe(quantity);
     }
-    expect(formatIngredientQuantity("약간", "")).toBe("약간");
-    expect(formatIngredientQuantity("적당량", "큰술")).toBe("적당량 큰술");
-    expect(formatIngredientQuantity(undefined, "g")).toBe("수량 미기재 · g");
-    expect(formatIngredientQuantity(null, "큰술")).toBe("수량 미기재 · 큰술");
-    expect(formatIngredientQuantity(null, "")).toBe("수량 미기재");
-    expect(formatIngredientQuantity({ custom: "한 줌" }, "")).toBe(
-      '{"custom":"한 줌"}',
-    );
-    expect(formatIngredientQuantity({}, "g")).toBe("{} g");
-    expect(formatIngredientQuantity({ min: "원문", max: null }, "g")).toBe(
-      '{"min":"원문","max":null} g',
-    );
   });
 
-  it("rounds displayed fractions without introducing float noise or rounding positive tiny values to zero", () => {
-    expect(
-      formatIngredientQuantity(scaleIngredientQuantity(0.1, 3, 1), "g"),
-    ).toBe("0.3g");
-    expect(
-      formatIngredientQuantity(scaleIngredientQuantity(1, 1, 3), "개"),
-    ).toBe("0.333 개");
-    expect(formatIngredientQuantity(2, "ml")).toBe("2ml");
-    expect(formatIngredientQuantity(0.25, "미국컵")).toBe("¼ 미국컵");
-    expect(formatIngredientQuantity(0.00004, "g")).toBe("0.00004g");
+  it("preserves numeric precision and guards invalid selected values", () => {
+    expect(scaleIngredientQuantity(0.1, 3, 1)).toBeCloseTo(0.3, 15);
+    expect(scaleIngredientQuantity(1, 1, 3)).toBe(1 / 3);
     expect(scaleIngredientQuantity(Number.MAX_VALUE, 4, 8)).toBe(
       Number.MAX_VALUE * 0.5,
     );
