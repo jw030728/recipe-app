@@ -1,4 +1,5 @@
 "use client";
+import { ShareRecipeLink } from "./share-recipe-link";
 
 import Image from "next/image";
 import { useEffect, useId, useRef, useState } from "react";
@@ -36,6 +37,8 @@ import {
 import "./recipe-servings.css";
 
 interface Props {
+  authorName?: string;
+  shareId?: string;
   privateRecipe?: boolean;
   privatePhoto?: string;
   recipe: Recipe;
@@ -94,6 +97,8 @@ function RecipeDialogContent({
   onClose,
   privateRecipe,
   privatePhoto,
+  authorName,
+  shareId,
 }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const servingsId = useId();
@@ -161,6 +166,12 @@ function RecipeDialogContent({
           </span>
           <h2 id="detail-title">{recipe.title}</h2>
           <p>{recipe.description}</p>
+          {authorName && <p>작성자 · {authorName}</p>}
+          {shareId && (
+            <div className="community-share">
+              <ShareRecipeLink id={shareId} />
+            </div>
+          )}
           <div className="detail-meta">
             <span>
               <Clock3 size={16} />

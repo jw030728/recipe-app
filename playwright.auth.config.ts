@@ -3,7 +3,12 @@ import original from "./playwright.config";
 
 export default defineConfig({
   ...original,
-  testMatch: ["auth.spec.ts", "preferences.spec.ts", "my-recipes.spec.ts"],
+  testMatch: [
+    "auth.spec.ts",
+    "preferences.spec.ts",
+    "my-recipes.spec.ts",
+    "community.spec.ts",
+  ],
   testIgnore: [],
   workers: 1,
   retries: 0,

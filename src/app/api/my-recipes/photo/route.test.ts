@@ -26,6 +26,7 @@ vi.mock("@/lib/supabase/server", () => ({
     },
   }),
 }));
+vi.mock("server-only", () => ({}));
 import { POST } from "./route";
 const request = async (
   bytes = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]),

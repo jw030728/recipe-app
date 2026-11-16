@@ -1,3 +1,4 @@
+import type { PublicRecipe } from "@/features/community/types";
 import type { PrivateRecipe, RecipeDraft } from "@/features/my-recipes/domain";
 // Describes the checked-in migration, not a claim that the remote DB was migrated.
 // Replace with Supabase-generated types after applying and reviewing the schema.
@@ -15,6 +16,15 @@ export type Profile = Owned & {
 export type Database = {
   public: {
     Tables: {
+      recipe_public_media: Table<
+        {
+          path: string;
+          user_id: string;
+          recipe_id: string;
+          created_at: string;
+        },
+        { path: string; user_id: string; recipe_id: string }
+      >;
       user_recipes: Table<
         PrivateRecipe,
         {
@@ -22,6 +32,8 @@ export type Database = {
           user_id: string;
           document: RecipeDraft;
           photo_path?: string | null;
+          visibility?: "private" | "public";
+          public_photo_path?: string | null;
         }
       >;
       profiles: Table<
@@ -86,6 +98,16 @@ export type Database = {
     };
     Views: { [_ in never]: never };
     Functions: {
+      browse_public_recipes: {
+        Args: {
+          p_id?: string;
+          p_query?: string;
+          p_category?: string;
+          p_sort?: string;
+          p_offset?: number;
+        };
+        Returns: PublicRecipe[];
+      };
       import_browser_data: {
         Args: {
           p_import_id: string;

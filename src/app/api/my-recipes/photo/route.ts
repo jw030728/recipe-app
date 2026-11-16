@@ -1,3 +1,7 @@
+import {
+  preparePublicPhoto,
+  discardPublicPhoto,
+} from "@/features/community/media";
 import { NextRequest, NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { requestOrigin } from "@/lib/request-origin";
@@ -75,6 +79,7 @@ export async function POST(request: NextRequest) {
     if (row.revision !== revision)
       return json({ message: "최신 레시피를 다시 불러와 주세요." }, 409);
     let path: string | null = null;
+    let publicPath: string | null = null;
     const file = form.get("photo");
     if (form.get("remove") !== "true") {
       if (!(file instanceof File) || file.size === 0 || file.size > 3145728)
@@ -103,10 +108,17 @@ export async function POST(request: NextRequest) {
         .from("recipe-photos")
         .upload(path, bytes, { contentType: mime, upsert: false });
       if (uploaded.error) throw uploaded.error;
+      if (row.visibility === "public")
+        publicPath = await preparePublicPhoto(
+          client,
+          user.id,
+          id,
+          new Blob([bytes], { type: mime }),
+        );
     }
     const result = await client
       .from("user_recipes")
-      .update({ photo_path: path })
+      .update({ photo_path: path, public_photo_path: publicPath })
       .eq("id", id)
       .eq("user_id", user.id)
       .eq("revision", revision)
@@ -123,6 +135,7 @@ export async function POST(request: NextRequest) {
         503,
       );
     if (!result.data) {
+      await discardPublicPhoto(client, publicPath);
       if (path) await client.storage.from("recipe-photos").remove([path]);
       return json(
         {
@@ -131,7 +144,9 @@ export async function POST(request: NextRequest) {
         409,
       );
     }
-    let warning = "";
+    let warning = (await discardPublicPhoto(client, row.public_photo_path))
+      ? ""
+      : "공개용 이전 사진 정리를 다시 시도해 주세요.";
     if (row.photo_path) {
       const removed = await client.storage
         .from("recipe-photos")

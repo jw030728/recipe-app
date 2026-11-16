@@ -24,7 +24,7 @@
 - `src/proxy.ts`: Next.js 16 Proxy에서 요청별 SSR 클라이언트로 세션을 갱신합니다. 새 쿠키를 요청과 응답에 모두 전달하고 SDK의 캐시 방지 헤더를 유지합니다.
 - `/api/user-data`: 매 요청마다 `auth.getUser()`로 신원을 검증한 후 사용자 자료를 읽거나 변경합니다. 쿠키에 들어 있는 사용자 객체나 `getSession().user`만으로 권한을 판단하지 않습니다.
 
-브라우저와 서버 모두 `@supabase/ssr`와 Publishable key를 사용합니다. 서버 클라이언트는 요청마다 새로 만들고 전역에서 사용자 세션을 공유하지 않습니다. JWT는 Supabase/PostgreSQL의 RLS까지 전달됩니다. Secret/service_role 키 우회 경로는 없습니다.
+브라우저와 서버 모두 `@supabase/ssr`와 Publishable key를 사용합니다. 서버 클라이언트는 요청마다 새로 만들고 전역에서 사용자 세션을 공유하지 않습니다. JWT는 Supabase/PostgreSQL의 RLS까지 전달됩니다. 인증·사용자 데이터 요청에는 Secret/service_role 키 우회 경로가 없습니다. PR #10 공개 사진 다운로드에만 서버 전용 키가 추가되었으며, 범위와 설정은 [공개 레시피 문서](public-recipe-sharing.md)를 참고하세요.
 
 SSR 쿠키는 host-only, `Path=/`, `SameSite=Lax`, 운영 `Secure`입니다. 브라우저 SDK가 쿠키를 읽어야 하므로 `HttpOnly`로 강제하지 않습니다. SDK의 쿠키 분할과 갱신을 그대로 사용하며 별도 토큰 localStorage를 구현하지 않습니다. 운영에는 HTTPS를 사용합니다. `NEXT_PUBLIC_APP_URL`은 선택적이며, **로컬 production-build 검사에서만** `http://localhost:포트` 또는 `http://127.0.0.1:포트`로 명시하면 Secure 쿠키의 HTTP 예외를 허용합니다. 일반 공개 HTTP 호스트는 이 예외를 받을 수 없습니다. 운영은 기존 두 Supabase 변수만으로 Secure 기본값을 사용합니다.
 

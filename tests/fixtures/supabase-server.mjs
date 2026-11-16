@@ -6,7 +6,7 @@ import { localIngredients } from "../../src/features/ingredients/data/local-ingr
 import { createIngredientDictionary } from "../../src/features/ingredients/dictionary.ts";
 const dictionary = createIngredientDictionary(localIngredients);
 const port = 54329;
-let users, records, tokens, imports, controls, recipes, photos;
+let users, records, tokens, imports, controls, recipes, photos, media;
 function reset() {
   users = new Map([
     [
@@ -38,6 +38,7 @@ function reset() {
     ],
   ]);
   recipes = new Map();
+  media = new Map();
   photos = new Map();
   records = new Map();
   tokens = new Map();
@@ -187,33 +188,109 @@ const server = http.createServer(async (req, res) => {
     return send(204);
   }
   if (url.pathname.startsWith("/storage/v1/object/")) {
+    const rest = decodeURIComponent(
+      url.pathname.slice("/storage/v1/object/".length),
+    ).replace(/^authenticated\//, "");
+    const [bucket, ...parts] = rest.split("/");
+    const path = parts.join("/");
+    const community = bucket === "community-recipe-photos";
+    const owned =
+      current &&
+      (community
+        ? media.get(path)?.user_id === current.id
+        : path.startsWith(current.id + "/"));
+    if (req.method === "GET") {
+      if (
+        !owned &&
+        !(community && req.headers.apikey === "sb_secret_local_fixture_only")
+      )
+        return send(403, {});
+      const p = photos.get(bucket + "/" + path);
+      if (!p) return send(404, {});
+      res.writeHead(200, {
+        "Content-Type": p.type,
+        "Cache-Control": "no-store",
+      });
+      return res.end(p.bytes);
+    }
     if (!current) return fail("bad_jwt", 401);
-    const prefix = "/storage/v1/object/recipe-photos/";
-    if (url.pathname.startsWith(prefix)) {
-      const path = decodeURIComponent(url.pathname.slice(prefix.length));
-      if (!path.startsWith(current.id + "/")) return send(403, {});
-      if (req.method === "POST") {
-        if (controls.photoFailure)
-          return send(503, { message: "upload failed" });
-        photos.set(path, {
-          bytes: rawBytes,
-          type: req.headers["content-type"],
-        });
-        return send(200, { Key: path });
-      }
-      if (req.method === "GET") {
-        const p = photos.get(path);
-        if (!p) return send(404, {});
-        res.writeHead(200, { "Content-Type": p.type });
-        return res.end(p.bytes);
-      }
+    if (req.method === "POST" && owned) {
+      if (controls.photoFailure) return send(503, { message: "upload failed" });
+      photos.set(bucket + "/" + path, {
+        bytes: rawBytes,
+        type: req.headers["content-type"],
+      });
+      return send(200, { Key: path });
     }
     if (req.method === "DELETE") {
       for (const p of body.prefixes || [])
-        if (p.startsWith(current.id + "/")) photos.delete(p);
+        if (
+          community
+            ? media.get(p)?.user_id === current.id
+            : p.startsWith(current.id + "/")
+        )
+          photos.delete(bucket + "/" + p);
       return send(200, []);
     }
-    return send(404, {});
+    return send(403, {});
+  }
+  if (url.pathname === "/rest/v1/rpc/browse_public_recipes") {
+    if (controls.schemaMissing) return send(404, { code: "PGRST202" });
+    const pick = (value, keys) =>
+      Object.fromEntries(keys.map((k) => [k, value[k]]));
+    const safe = (d) => ({
+      ...pick(d, [
+        "title",
+        "description",
+        "category",
+        "base_servings",
+        "minutes",
+        "difficulty",
+      ]),
+      ingredients: d.ingredients.map((i) =>
+        pick(i, [
+          "name",
+          "quantity",
+          "unit",
+          "cupMl",
+          "preparation",
+          "optional",
+        ]),
+      ),
+      steps: d.steps.map((i) =>
+        pick(i, ["description", "minutes", "heat", "doneness", "caution"]),
+      ),
+    });
+    const result = [...recipes.values()]
+      .filter(
+        (r) =>
+          r.visibility === "public" &&
+          (!body.p_id || r.id === body.p_id) &&
+          (!body.p_query ||
+            r.document.title
+              .toLowerCase()
+              .includes(body.p_query.toLowerCase())) &&
+          (!body.p_category || r.document.category === body.p_category),
+      )
+      .sort(
+        (a, b) =>
+          (body.p_sort === "updated"
+            ? b.updated_at.localeCompare(a.updated_at)
+            : b.published_at.localeCompare(a.published_at)) ||
+          a.id.localeCompare(b.id),
+      )
+      .slice(body.p_offset || 0, (body.p_offset || 0) + 24)
+      .map((r) => ({
+        id: r.id,
+        document: safe(r.document),
+        author_name:
+          records.get(r.user_id)?.profile?.display_name?.trim() ||
+          "한끼 요리사",
+        public_photo_path: r.public_photo_path ?? null,
+        published_at: r.published_at,
+        updated_at: r.updated_at,
+      }));
+    return send(200, result);
   }
   if (!url.pathname.startsWith("/rest/v1/"))
     return send(404, { message: "Unknown fixture endpoint" });
@@ -222,6 +299,28 @@ const server = http.createServer(async (req, res) => {
     return send(404, { code: "PGRST205", message: "fixture missing schema" });
   const data = dataFor(current);
   const table = url.pathname.slice("/rest/v1/".length);
+  if (table === "recipe_public_media") {
+    if (req.method === "POST") {
+      if (
+        body.user_id !== current.id ||
+        recipes.get(body.recipe_id)?.user_id !== current.id
+      )
+        return send(403, {});
+      media.set(body.path, { ...body, created_at: new Date().toISOString() });
+      return send(201);
+    }
+    const matches = [...media.values()].filter(
+      (m) =>
+        m.user_id === current.id &&
+        (!url.searchParams.get("path") ||
+          url.searchParams.get("path") === `eq.${m.path}`),
+    );
+    if (req.method === "DELETE") {
+      matches.forEach((m) => media.delete(m.path));
+      return send(204);
+    }
+    return send(200, matches);
+  }
   if (table === "user_recipes") {
     const matches = [...recipes.values()].filter(
       (r) =>
@@ -250,6 +349,9 @@ const server = http.createServer(async (req, res) => {
         ...body,
         revision: 1,
         photo_path: null,
+        visibility: "private",
+        public_photo_path: null,
+        published_at: null,
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
       };
@@ -261,6 +363,15 @@ const server = http.createServer(async (req, res) => {
         ...r,
         ...body,
         revision: r.revision + 1,
+        published_at:
+          r.published_at ||
+          (body.visibility === "public" ? new Date().toISOString() : null),
+        public_photo_path:
+          body.visibility === "private"
+            ? null
+            : "public_photo_path" in body
+              ? body.public_photo_path
+              : r.public_photo_path,
         updated_at: new Date().toISOString(),
       }));
       rows.forEach((r) => recipes.set(r.id, r));

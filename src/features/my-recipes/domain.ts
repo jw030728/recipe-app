@@ -50,6 +50,9 @@ export type RecipeDraft = {
   steps: DraftStep[];
 };
 export type PrivateRecipe = {
+  visibility?: "private" | "public";
+  published_at?: string | null;
+  public_photo_path?: string | null;
   id: string;
   user_id: string;
   document: RecipeDraft;
