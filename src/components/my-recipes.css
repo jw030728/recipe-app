@@ -1,0 +1,106 @@
+.my-recipes {
+  max-width: 800px;
+  margin: 0 auto;
+  padding: 24px 18px 80px;
+  color: var(--green);
+}
+.my-recipes h1,
+.my-recipes h2 {
+  margin: 20px 0 12px;
+}
+.my-recipes p {
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+.my-recipes label {
+  display: block;
+  margin: 12px 0;
+  font-weight: 600;
+}
+.my-recipes input:not([type="checkbox"]),
+.my-recipes textarea,
+.my-recipes select {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  font: inherit;
+  font-size: 16px;
+  padding: 12px;
+  border: 1px solid #b8c5ab;
+  border-radius: 8px;
+  background: #fffefa;
+  box-sizing: border-box;
+}
+.my-recipes textarea {
+  min-height: 100px;
+  resize: vertical;
+}
+.my-recipes fieldset {
+  min-width: 0;
+  border: 1px solid #d8dfcf;
+  border-radius: 12px;
+  padding: 16px;
+  margin: 20px 0;
+}
+.my-recipes button {
+  min-height: 44px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  border: 1px solid #b8c5ab;
+  background: #edf0e6;
+  color: var(--green);
+  font: inherit;
+  cursor: pointer;
+}
+.my-recipes button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.my-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0;
+}
+.my-list {
+  padding: 0;
+  list-style: none;
+}
+.my-list li {
+  border-bottom: 1px solid #d8dfcf;
+  padding: 18px 0;
+}
+.my-photo {
+  max-width: 100%;
+  max-height: 320px;
+  object-fit: contain;
+}
+.my-notice {
+  padding: 12px;
+  background: #edf0e6;
+}
+.my-confirm {
+  position: fixed;
+  inset: 25% 10% auto;
+  z-index: 1000;
+  background: #fffefa;
+  border: 2px solid #527043;
+  padding: 24px;
+  border-radius: 16px;
+  box-shadow: 0 0 0 100vmax #0008;
+}
+.my-recipes :focus-visible {
+  outline: 3px solid var(--orange);
+  outline-offset: 3px;
+}
+.my-recipes h1 {
+  font-size: 28px;
+  font-weight: 700;
+}
+.my-recipes h2 {
+  font-size: 21px;
+  font-weight: 650;
+}
+.my-recipes legend {
+  font-weight: 650;
+}

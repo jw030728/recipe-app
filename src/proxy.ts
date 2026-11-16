@@ -52,5 +52,7 @@ export const config = {
     "/onboarding",
     "/auth/:path*",
     "/api/user-data",
+    "/my-recipes",
+    "/api/my-recipes/:path*",
   ],
 };

@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useId, useRef, useState } from "react";
 import {
   Bookmark,
@@ -35,6 +36,8 @@ import {
 import "./recipe-servings.css";
 
 interface Props {
+  privateRecipe?: boolean;
+  privatePhoto?: string;
   recipe: Recipe;
   dictionary: IngredientDictionary;
   pantry: string[];
@@ -89,6 +92,8 @@ function RecipeDialogContent({
   ready,
   onSave,
   onClose,
+  privateRecipe,
+  privatePhoto,
 }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const servingsId = useId();
@@ -137,7 +142,18 @@ function RecipeDialogContent({
           className="detail-visual"
           style={{ backgroundColor: recipe.color }}
         >
-          <DishIllustration kind={recipe.illustration} />
+          {privatePhoto ? (
+            <Image
+              unoptimized
+              width={640}
+              height={480}
+              src={privatePhoto}
+              alt={`${recipe.title} 대표 사진`}
+              style={{ width: "100%", height: "100%", objectFit: "contain" }}
+            />
+          ) : (
+            <DishIllustration kind={recipe.illustration} />
+          )}
         </div>
         <div className="detail-body">
           <span className="section-kicker">
@@ -154,15 +170,17 @@ function RecipeDialogContent({
               <Users size={16} />
               {selectedServings}인분
             </span>
-            <button
-              className="detail-save"
-              disabled={!ready}
-              aria-pressed={saved}
-              onClick={onSave}
-            >
-              <Bookmark size={17} fill={saved ? "currentColor" : "none"} />
-              {saved ? "저장됨" : "레시피 저장"}
-            </button>
+            {!privateRecipe && (
+              <button
+                className="detail-save"
+                disabled={!ready}
+                aria-pressed={saved}
+                onClick={onSave}
+              >
+                <Bookmark size={17} fill={saved ? "currentColor" : "none"} />
+                {saved ? "저장됨" : "레시피 저장"}
+              </button>
+            )}
           </div>
           <div className="recipe-servings">
             <label htmlFor={servingsId}>재료 분량</label>
@@ -315,25 +333,29 @@ function RecipeDialogContent({
                     </p>
                   </div>
                 ))}
-                <span className="step-source">
-                  참고 ·{" "}
-                  {step.sourceIds
-                    .map((id) => cookingSourceById.get(id)?.publisher)
-                    .filter(
-                      (publisher, index, array) =>
-                        publisher && array.indexOf(publisher) === index,
-                    )
-                    .join(" · ")}
-                </span>
+                {step.sourceIds.length > 0 && (
+                  <span className="step-source">
+                    참고 ·{" "}
+                    {step.sourceIds
+                      .map((id) => cookingSourceById.get(id)?.publisher)
+                      .filter(
+                        (publisher, index, array) =>
+                          publisher && array.indexOf(publisher) === index,
+                      )
+                      .join(" · ")}
+                  </span>
+                )}
               </li>
             ))}
           </ol>
           <details className="recipe-sources">
             <summary>조리 자료와 분량 안내</summary>
-            <p>
-              원문 자료를 참고해 한끼의 정량 안내로 편집했어요. 완성 조합을 직접
-              조리해 실측 검증한 것은 아니에요.
-            </p>
+            {!privateRecipe && (
+              <p>
+                원문 자료를 참고해 한끼의 정량 안내로 편집했어요. 완성 조합을
+                직접 조리해 실측 검증한 것은 아니에요.
+              </p>
+            )}
             {recipe.adaptationNotes.map((note) => (
               <p key={note}>{note}</p>
             ))}
