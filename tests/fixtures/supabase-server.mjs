@@ -6,7 +6,7 @@ import { localIngredients } from "../../src/features/ingredients/data/local-ingr
 import { createIngredientDictionary } from "../../src/features/ingredients/dictionary.ts";
 const dictionary = createIngredientDictionary(localIngredients);
 const port = 54329;
-let users, records, tokens, imports, controls;
+let users, records, tokens, imports, controls, recipes, photos;
 function reset() {
   users = new Map([
     [
@@ -37,6 +37,8 @@ function reset() {
       },
     ],
   ]);
+  recipes = new Map();
+  photos = new Map();
   records = new Map();
   tokens = new Map();
   imports = new Set();
@@ -102,10 +104,16 @@ const server = http.createServer(async (req, res) => {
   };
   if (req.method === "OPTIONS") return send(204);
   let body = {};
+  let rawBytes;
   try {
-    let raw = "";
-    for await (const chunk of req) raw += chunk;
-    if (raw) body = JSON.parse(raw);
+    const chunks = [];
+    for await (const chunk of req) chunks.push(chunk);
+    rawBytes = Buffer.concat(chunks);
+    if (
+      rawBytes.length &&
+      (req.headers["content-type"] || "").includes("application/json")
+    )
+      body = JSON.parse(rawBytes.toString());
   } catch {
     return send(400, { message: "invalid fixture JSON" });
   }
@@ -178,6 +186,35 @@ const server = http.createServer(async (req, res) => {
     tokens.delete(token);
     return send(204);
   }
+  if (url.pathname.startsWith("/storage/v1/object/")) {
+    if (!current) return fail("bad_jwt", 401);
+    const prefix = "/storage/v1/object/recipe-photos/";
+    if (url.pathname.startsWith(prefix)) {
+      const path = decodeURIComponent(url.pathname.slice(prefix.length));
+      if (!path.startsWith(current.id + "/")) return send(403, {});
+      if (req.method === "POST") {
+        if (controls.photoFailure)
+          return send(503, { message: "upload failed" });
+        photos.set(path, {
+          bytes: rawBytes,
+          type: req.headers["content-type"],
+        });
+        return send(200, { Key: path });
+      }
+      if (req.method === "GET") {
+        const p = photos.get(path);
+        if (!p) return send(404, {});
+        res.writeHead(200, { "Content-Type": p.type });
+        return res.end(p.bytes);
+      }
+    }
+    if (req.method === "DELETE") {
+      for (const p of body.prefixes || [])
+        if (p.startsWith(current.id + "/")) photos.delete(p);
+      return send(200, []);
+    }
+    return send(404, {});
+  }
   if (!url.pathname.startsWith("/rest/v1/"))
     return send(404, { message: "Unknown fixture endpoint" });
   if (!current) return fail("bad_jwt", 401);
@@ -185,6 +222,55 @@ const server = http.createServer(async (req, res) => {
     return send(404, { code: "PGRST205", message: "fixture missing schema" });
   const data = dataFor(current);
   const table = url.pathname.slice("/rest/v1/".length);
+  if (table === "user_recipes") {
+    const matches = [...recipes.values()].filter(
+      (r) =>
+        r.user_id === current.id &&
+        ["id", "revision", "user_id"].every(
+          (key) =>
+            !url.searchParams.has(key) ||
+            url.searchParams.get(key) === `eq.${r[key]}`,
+        ),
+    );
+    const response = (rows) =>
+      send(
+        200,
+        req.headers.accept?.includes("vnd.pgrst.object")
+          ? (rows[0] ?? null)
+          : rows,
+      );
+    if (req.method === "GET")
+      return response(
+        matches.sort((a, b) => b.updated_at.localeCompare(a.updated_at)),
+      );
+    if (req.method === "POST") {
+      if (body.user_id !== current.id) return send(403, {});
+      if (recipes.has(body.id)) return send(409, { code: "23505" });
+      const row = {
+        ...body,
+        revision: 1,
+        photo_path: null,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      };
+      recipes.set(row.id, row);
+      return response([row]);
+    }
+    if (req.method === "PATCH") {
+      const rows = matches.map((r) => ({
+        ...r,
+        ...body,
+        revision: r.revision + 1,
+        updated_at: new Date().toISOString(),
+      }));
+      rows.forEach((r) => recipes.set(r.id, r));
+      return response(rows);
+    }
+    if (req.method === "DELETE") {
+      matches.forEach((r) => recipes.delete(r.id));
+      return response(matches);
+    }
+  }
   if (table === "user_preferences") {
     if (controls.schemaMissingPreferences)
       return send(404, {

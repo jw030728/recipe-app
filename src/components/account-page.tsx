@@ -116,6 +116,7 @@ export function AccountPage() {
       <section className="account-panel" aria-labelledby="account-title">
         <p className="section-kicker">MY ACCOUNT</p>
         <h1 id="account-title">내 계정</h1>
+        <Link href="/my-recipes">나만의 레시피 관리 →</Link>
         {account.status === "loading" && (
           <p role="status">계정 데이터를 불러오고 있어요…</p>
         )}

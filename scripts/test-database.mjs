@@ -107,7 +107,11 @@ try {
     "PASS: database dictionary exactly matches the local ingredient catalog",
   );
   let assertionCount = 1;
-  for (const testFile of ["user-data.sql", "preferences.sql"]) {
+  for (const testFile of [
+    "user-data.sql",
+    "preferences.sql",
+    "private-recipes.sql",
+  ]) {
     const result = spawnSync(
       "docker",
       [

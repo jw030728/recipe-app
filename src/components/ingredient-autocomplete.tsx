@@ -13,6 +13,7 @@ interface Props {
   dictionary: IngredientDictionary;
   error: boolean;
   disabled?: boolean;
+  inputId?: string;
 }
 
 export function IngredientAutocomplete({
@@ -21,8 +22,10 @@ export function IngredientAutocomplete({
   dictionary,
   error,
   disabled = false,
+  inputId = "ingredient",
 }: Props) {
   const listId = useId();
+  const helpId = `${inputId}-autocomplete-help`;
   const container = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const [expanded, setExpanded] = useState(false);
@@ -70,14 +73,14 @@ export function IngredientAutocomplete({
     >
       <input
         ref={input}
-        id="ingredient"
+        id={inputId}
         role="combobox"
         aria-autocomplete="list"
         aria-expanded={showList}
         aria-controls={showList ? listId : undefined}
         aria-activedescendant={activeId}
         aria-invalid={error}
-        aria-describedby={`ingredient-hint ingredient-autocomplete-help${error ? " ingredient-error" : ""}`}
+        aria-describedby={`ingredient-hint ${helpId}${error ? " ingredient-error" : ""}`}
         value={value}
         disabled={disabled}
         onChange={(event) => {
@@ -129,7 +132,7 @@ export function IngredientAutocomplete({
         autoCapitalize="none"
         spellCheck={false}
       />
-      <span id="ingredient-autocomplete-help" className="sr-only">
+      <span id={helpId} className="sr-only">
         위아래 방향키로 추천을 탐색하고 Enter로 선택하세요. Escape로 닫고
         Tab으로 추가 버튼으로 이동할 수 있어요.
       </span>

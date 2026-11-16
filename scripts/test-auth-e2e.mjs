@@ -43,6 +43,7 @@ try {
     "playwright",
     "test",
     "--config=playwright.auth.config.ts",
+    ...process.argv.slice(2),
   ]);
   console.log(
     "PASS: SDK/cookie/UI integration against a local HTTP test double. No hosted users, emails or DB were created.",

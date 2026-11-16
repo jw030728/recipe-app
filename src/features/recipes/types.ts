@@ -1,4 +1,5 @@
-export type RecipeCategory = "한식" | "양식" | "간단요리";
+export type RecipeCategory =
+  "한식" | "일식" | "중식" | "양식" | "동남아" | "간단요리" | "기타";
 
 export type IngredientUnit =
   | "g"
@@ -87,7 +88,7 @@ export interface Recipe {
   // Original quantities are for this many servings. Missing/invalid legacy values
   // fall back to 1; other positive bases (such as 3) are preserved.
   base_servings?: number;
-  difficulty: "쉬움" | "보통";
+  difficulty: "쉬움" | "초보" | "보통" | "숙련";
   ingredients: RecipeIngredient[];
   steps: RecipeStep[];
   equipment: string[];

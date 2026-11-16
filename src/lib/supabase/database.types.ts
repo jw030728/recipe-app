@@ -1,3 +1,4 @@
+import type { PrivateRecipe, RecipeDraft } from "@/features/my-recipes/domain";
 // Describes the checked-in migration, not a claim that the remote DB was migrated.
 // Replace with Supabase-generated types after applying and reviewing the schema.
 type Table<Row, Insert, Update = Partial<Insert>> = {
@@ -14,6 +15,15 @@ export type Profile = Owned & {
 export type Database = {
   public: {
     Tables: {
+      user_recipes: Table<
+        PrivateRecipe,
+        {
+          id?: string;
+          user_id: string;
+          document: RecipeDraft;
+          photo_path?: string | null;
+        }
+      >;
       profiles: Table<
         Profile,
         { user_id: string; display_name?: string | null }
