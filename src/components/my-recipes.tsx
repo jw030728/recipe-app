@@ -268,6 +268,9 @@ function Workspace({
           return;
         }
       } else setMessage("레시피를 저장했어요.");
+      setEdit(null);
+      setDirty(false);
+      requestAnimationFrame(() => window.scrollTo({ top: 0 }));
     } catch (e) {
       setMessage(
         `저장하지 못했어요: ${(e as Error).message} 입력 내용은 유지돼요. 연결을 확인하고 다시 저장해 주세요.`,
