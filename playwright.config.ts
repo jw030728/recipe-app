@@ -4,6 +4,7 @@ export default defineConfig({
   testDir: "./tests/e2e",
   testIgnore: [
     "auth.spec.ts",
+    "login-return.spec.ts",
     "preferences.spec.ts",
     "my-recipes.spec.ts",
     "recipe-drafts.spec.ts",

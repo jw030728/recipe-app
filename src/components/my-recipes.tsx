@@ -89,6 +89,8 @@ function Workspace({
   pantry: string[];
   active: boolean;
 }) {
+  const [loadError, setLoadError] = useState("");
+  const [loadVersion, setLoadVersion] = useState(0);
   const [rows, setRows] = useState<PrivateRecipe[]>([]),
     [loading, setLoading] = useState(true),
     [message, setMessage] = useState(""),
@@ -213,6 +215,9 @@ function Workspace({
     ) : null;
   useEffect(() => {
     const controller = new AbortController();
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Synchronize list loading with the requested account/retry.
+    setLoading(true);
+    setLoadError("");
     fetch("/api/my-recipes", { cache: "no-store", signal: controller.signal })
       .then(async (r) => {
         const data = await r.json();
@@ -220,13 +225,13 @@ function Workspace({
         if (data.owner === owner) setRows(data.recipes);
       })
       .catch((e) => {
-        if (!controller.signal.aborted) setMessage(e.message);
+        if (!controller.signal.aborted) setLoadError(e.message);
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [owner]);
+  }, [owner, loadVersion]);
 
   async function write(body: unknown) {
     const r = await fetch("/api/my-recipes", {
@@ -351,6 +356,13 @@ function Workspace({
         clearLocal(target);
     }
   };
+  const matchingRows = rows.filter((r) =>
+    (
+      r.document.title +
+      " " +
+      r.document.ingredients.map((i) => i.name).join(" ")
+    ).includes(search.trim()),
+  );
   const move = <T,>(items: T[], index: number, delta: number) => {
     const copy = [...items];
     [copy[index], copy[index + delta]] = [copy[index + delta], copy[index]];
@@ -1112,102 +1124,116 @@ function Workspace({
             />
           </label>
           <p>최근 수정순</p>
+          {!loading && !loadError && (
+            <p role="status">
+              검색 결과 {matchingRows.length}개 / 전체 {rows.length}개
+            </p>
+          )}
           {loading ? (
             <p role="status">불러오는 중…</p>
+          ) : loadError ? (
+            <div role="alert" className="my-notice">
+              <p>레시피 목록을 불러오지 못했어요. {loadError}</p>
+              <button onClick={() => setLoadVersion((v) => v + 1)}>
+                다시 시도
+              </button>
+            </div>
           ) : (
             <ul className="my-list">
-              {rows
-                .filter((r) =>
-                  (
-                    r.document.title +
-                    " " +
-                    r.document.ingredients.map((i) => i.name).join(" ")
-                  ).includes(search),
-                )
-                .map((row) => (
-                  <li key={row.id}>
-                    <h2>{row.document.title}</h2>
-                    <p>
-                      공개 상태 ·{" "}
-                      {row.visibility === "public" ? "공개" : "비공개"}
-                    </p>
-                    {row.visibility === "public" && (
-                      <Link
-                        href={`/recipes/community/${row.id}`}
-                        prefetch={false}
-                      >
-                        공개 페이지 보기
-                      </Link>
-                    )}
-                    <button
-                      disabled={busy}
-                      onClick={async () => {
-                        const visibility =
-                          row.visibility === "public" ? "private" : "public";
-                        if (
-                          !confirm(
-                            visibility === "public"
-                              ? "레시피 내용·사진·표시 이름을 누구나 볼 수 있도록 공개할까요?"
-                              : "비공개로 바꾸면 기존 공유 링크의 새 조회가 차단됩니다. 변경할까요?",
-                          )
+              {matchingRows.map((row) => (
+                <li key={row.id}>
+                  <h2>{row.document.title}</h2>
+                  <p>
+                    공개 상태 ·{" "}
+                    {row.visibility === "public" ? "공개" : "비공개"}
+                  </p>
+                  {row.visibility === "public" && (
+                    <Link
+                      href={`/recipes/community/${row.id}`}
+                      prefetch={false}
+                    >
+                      공개 페이지 보기
+                    </Link>
+                  )}
+                  <button
+                    disabled={busy}
+                    onClick={async () => {
+                      const visibility =
+                        row.visibility === "public" ? "private" : "public";
+                      if (
+                        !confirm(
+                          visibility === "public"
+                            ? "레시피 내용·사진·표시 이름을 누구나 볼 수 있도록 공개할까요?"
+                            : "비공개로 바꾸면 기존 공유 링크의 새 조회가 차단됩니다. 변경할까요?",
                         )
-                          return;
-                        setBusy(true);
-                        try {
-                          const response = await fetch(
-                            "/api/my-recipes/visibility",
-                            {
-                              method: "POST",
-                              headers: { "Content-Type": "application/json" },
-                              body: JSON.stringify({
-                                id: row.id,
-                                revision: row.revision,
-                                visibility,
-                                expectedUserId: owner,
-                              }),
-                            },
-                          );
-                          const data = await response.json();
-                          if (!response.ok) throw Error(data.message);
-                          replace(data.recipe);
-                          setMessage(data.message + " " + (data.warning || ""));
-                        } catch (e) {
-                          setMessage((e as Error).message);
-                        } finally {
-                          setBusy(false);
-                        }
+                      )
+                        return;
+                      setBusy(true);
+                      try {
+                        const response = await fetch(
+                          "/api/my-recipes/visibility",
+                          {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({
+                              id: row.id,
+                              revision: row.revision,
+                              visibility,
+                              expectedUserId: owner,
+                            }),
+                          },
+                        );
+                        const data = await response.json();
+                        if (!response.ok) throw Error(data.message);
+                        replace(data.recipe);
+                        setMessage(data.message + " " + (data.warning || ""));
+                      } catch (e) {
+                        setMessage((e as Error).message);
+                      } finally {
+                        setBusy(false);
+                      }
+                    }}
+                  >
+                    {row.visibility === "public" ? "비공개로 변경" : "공개하기"}
+                  </button>
+                  <p>{row.document.description}</p>
+                  <time>
+                    {new Date(row.updated_at).toLocaleString("ko-KR")}
+                  </time>
+                  <div className="my-actions">
+                    <button onClick={() => setDetail(row)}>상세 보기</button>
+                    <button
+                      onClick={() => {
+                        startEditor({
+                          id: row.id,
+                          revision: row.revision,
+                          draft: structuredClone(row.document),
+                          photo_path: row.photo_path,
+                        });
+                        setMessage("");
                       }}
                     >
-                      {row.visibility === "public"
-                        ? "비공개로 변경"
-                        : "공개하기"}
+                      수정
                     </button>
-                    <p>{row.document.description}</p>
-                    <time>
-                      {new Date(row.updated_at).toLocaleString("ko-KR")}
-                    </time>
-                    <div className="my-actions">
-                      <button onClick={() => setDetail(row)}>상세 보기</button>
-                      <button
-                        onClick={() => {
-                          startEditor({
-                            id: row.id,
-                            revision: row.revision,
-                            draft: structuredClone(row.document),
-                            photo_path: row.photo_path,
-                          });
-                          setMessage("");
-                        }}
-                      >
-                        수정
-                      </button>
-                      <button onClick={() => setDeleting(row)}>삭제</button>
-                    </div>
-                  </li>
-                ))}
+                    <button onClick={() => setDeleting(row)}>삭제</button>
+                  </div>
+                </li>
+              ))}
             </ul>
           )}
-          {!loading && rows.length === 0 && <p>아직 작성한 레시피가 없어요.</p>}
+          {!loading && !loadError && rows.length === 0 && (
+            <p>아직 작성한 레시피가 없어요.</p>
+          )}
+          {!loading &&
+            !loadError &&
+            rows.length > 0 &&
+            matchingRows.length === 0 && (
+              <section className="my-notice" aria-label="검색 결과 없음">
+                <h2>검색 결과가 없습니다</h2>
+                <p style={{ overflowWrap: "anywhere" }}>검색어: “{search}”</p>
+                <button onClick={() => setSearch("")}>검색 초기화</button>
+              </section>
+            )}
         </>
       )}
       {!edit && (

@@ -1,6 +1,8 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useState, useEffect } from "react";
+import { recipeReturn } from "@/features/auth/recipe-return";
+import type { ServingSelection } from "@/features/recipes/servings";
 import { useSavedCommunity } from "@/features/community/use-saved-community";
 import { toRecipe } from "@/features/my-recipes/domain";
 import { useRouter } from "next/navigation";
@@ -100,6 +102,21 @@ function RecipeAppContent({ recipes, ingredients }: RecipeAppProps) {
   const [category, setCategory] = useState<RecipeCategory | "전체">("전체");
   const [recommended, setRecommended] = useState(false);
   const [selected, setSelected] = useState<Recipe | null>(null);
+  const [returnServings, setReturnServings] = useState<ServingSelection>();
+  useEffect(() => {
+    if (account.status !== "authenticated" && account.status !== "guest")
+      return;
+    const target = recipeReturn(location.pathname + location.search);
+    if (!target || !location.search.includes("recipe=")) return;
+    const recipe = recipes.find((r) => r.id === target.recipeId);
+    if (recipe) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- Restore a validated recipe return URL once authentication settles.
+      setSelected(recipe);
+      setReturnServings(target.servings);
+    }
+    history.replaceState(history.state, "", "/");
+  }, [account.status, recipes]);
+
   const [ingredient, setIngredient] = useState("");
   const [formError, setFormError] = useState("");
   const [notice, setNotice] = useState("");
@@ -648,7 +665,7 @@ function RecipeAppContent({ recipes, ingredients }: RecipeAppProps) {
                     onOpen={() =>
                       publicMap.has(recipe.id)
                         ? router.push(`/recipes/community/${recipe.id}`)
-                        : setSelected(recipe)
+                        : (setReturnServings(undefined), setSelected(recipe))
                     }
                     matchedCount={
                       recommended
@@ -706,6 +723,7 @@ function RecipeAppContent({ recipes, ingredients }: RecipeAppProps) {
       {selected && (
         <RecipeDialog
           recipe={selected}
+          initialServings={returnServings}
           dictionary={dictionary}
           pantry={pantry.value}
           saved={saved.value.includes(selected.id)}

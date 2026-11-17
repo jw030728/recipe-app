@@ -6,9 +6,11 @@ import type { InteractionState } from "@/features/community/interactions";
 export function CommunityInteractions({
   id,
   compact = false,
+  authHref = "/auth",
 }: {
   id: string;
   compact?: boolean;
+  authHref?: string;
 }) {
   const account = useAccount();
   const owner = account.data?.user.id ?? "guest";
@@ -18,6 +20,7 @@ export function CommunityInteractions({
       id={id}
       owner={owner}
       compact={compact}
+      authHref={authHref}
     />
   );
 }
@@ -25,10 +28,12 @@ function InteractionPanel({
   id,
   owner,
   compact,
+  authHref,
 }: {
   id: string;
   owner: string;
   compact: boolean;
+  authHref: string;
 }) {
   const [state, setState] = useState<InteractionState | null>(null),
     [offset, setOffset] = useState(0),
@@ -113,7 +118,7 @@ function InteractionPanel({
               {owner === "guest" && message.includes("로그인하면") && (
                 <p role="status">
                   로그인하면 내 레시피에 저장할 수 있어요.{" "}
-                  <Link href="/auth">로그인하기</Link>
+                  <Link href={authHref}>로그인하기</Link>
                 </p>
               )}
               {state.saved && (
@@ -124,7 +129,7 @@ function InteractionPanel({
           <p>좋아요 {state.likes}개</p>
           <div className="reaction-actions">
             {owner === "guest" ? (
-              <Link href="/auth">로그인하고 좋아요·저장·댓글 남기기</Link>
+              <Link href={authHref}>로그인하고 좋아요·저장·댓글 남기기</Link>
             ) : (
               <>
                 <button
