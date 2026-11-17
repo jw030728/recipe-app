@@ -1942,3 +1942,21 @@ input {
     max-width: 76px;
   }
 }
+
+.community-explore-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 18px;
+  padding: 12px 18px;
+  min-height: 46px;
+  border-radius: 10px;
+  background: var(--green);
+  color: #fffefa;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.community-explore-button:hover {
+  background: #45603b;
+}
