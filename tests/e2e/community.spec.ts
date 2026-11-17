@@ -385,7 +385,33 @@ test("좋아요·댓글·저장과 익명 읽기 및 비공개 차단", async ({
     await bpage.goto("/");
     await bpage.getByRole("button", { name: "저장한 레시피" }).click();
     await expect(
-      bpage.getByRole("link", { name: "공개 달걀 요리", exact: true }),
+      bpage.getByRole("button", { name: "공개 달걀 요리", exact: true }),
+    ).toBeVisible();
+    await expect(bpage.locator(".heading-count")).toHaveText("1");
+    await expect(
+      bpage.getByText("아직 저장한 레시피가 없어요", { exact: true }),
+    ).toHaveCount(0);
+    await bpage.getByRole("searchbox").fill("달걀");
+    await expect(bpage.getByRole("article")).toHaveCount(1);
+    await bpage.getByRole("searchbox").fill("없는요리");
+    await expect(bpage.getByRole("article")).toHaveCount(0);
+    await bpage.getByRole("searchbox").fill("");
+    await bpage.getByRole("button", { name: "양식", exact: true }).click();
+    await expect(bpage.getByRole("article")).toHaveCount(0);
+    await bpage.getByRole("button", { name: "전체", exact: true }).click();
+    await bpage
+      .getByRole("button", { name: "공개 달걀 요리 저장 해제", exact: true })
+      .click();
+    await expect(bpage.locator(".heading-count")).toHaveText("0");
+    await expect(
+      bpage.getByText("아직 저장한 레시피가 없어요", { exact: true }),
+    ).toBeVisible();
+    await bpage.goto(`/recipes/community/${row.id}`);
+    await bpage
+      .getByRole("button", { name: "＋ 내 레시피에 저장", exact: true })
+      .click();
+    await expect(
+      bpage.getByRole("button", { name: "✓ 저장됨 · 저장 해제", exact: true }),
     ).toBeVisible();
     const anon = await browser.newContext();
     try {

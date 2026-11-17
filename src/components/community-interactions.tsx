@@ -3,7 +3,6 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useAccount } from "./account-provider";
 import type { InteractionState } from "@/features/community/interactions";
-import type { PublicRecipe } from "@/features/community/types";
 export function CommunityInteractions({
   id,
   compact = false,
@@ -79,6 +78,8 @@ function InteractionPanel({
       });
       if (!r.ok)
         throw Error("처리하지 못했어요. 로그인과 공개 상태를 확인해 주세요.");
+      if (action === "save" || action === "unsave")
+        window.dispatchEvent(new Event("hankki:saved-changed"));
       if (action === "comment") setBody("");
       setRevision((v) => v + 1);
     } catch (e) {
@@ -206,80 +207,6 @@ function InteractionPanel({
           <button onClick={() => setRevision((v) => v + 1)}>다시 시도</button>
         </p>
       )}
-    </section>
-  );
-}
-export function SavedCommunityRecipes() {
-  const a = useAccount();
-  return a.data?.user ? (
-    <SavedList key={a.data.user.id} />
-  ) : (
-    <p>공개 레시피 저장 목록은 로그인 후 이용할 수 있어요.</p>
-  );
-}
-function SavedList() {
-  const [rows, setRows] = useState<PublicRecipe[]>([]),
-    [offset, setOffset] = useState(0),
-    [message, setMessage] = useState("");
-  useEffect(() => {
-    let live = true;
-    const load = async () => {
-      try {
-        const r = await fetch(
-          `/api/community/interactions?saved=true&offset=${offset}`,
-          { cache: "no-store" },
-        );
-        if (!r.ok) throw Error();
-        const d = await r.json();
-        if (live) {
-          setRows(d.recipes);
-          setMessage("");
-        }
-      } catch {
-        if (live) {
-          setRows([]);
-          setMessage("저장 목록을 불러오지 못했어요.");
-        }
-      }
-    };
-    void load();
-    window.addEventListener("focus", load);
-    const timer = setInterval(() => void load(), 30000);
-    return () => {
-      live = false;
-      clearInterval(timer);
-      window.removeEventListener("focus", load);
-    };
-  }, [offset]);
-  return (
-    <section className="community-reactions">
-      <h2>저장한 공개 레시피</h2>
-      <p>
-        다른 요리사의 공개 레시피예요. 비공개·삭제된 레시피는 표시하지 않아요.
-      </p>
-      {message && <p role="status">{message}</p>}
-      <ul>
-        {rows.map((r) => (
-          <li key={r.id}>
-            <Link prefetch={false} href={`/recipes/community/${r.id}`}>
-              {r.document.title}
-            </Link>
-          </li>
-        ))}
-      </ul>
-      {!rows.length && !message && <p>저장한 공개 레시피가 없어요.</p>}
-      <button
-        disabled={!offset}
-        onClick={() => setOffset(Math.max(0, offset - 24))}
-      >
-        이전
-      </button>
-      <button
-        disabled={rows.length < 24}
-        onClick={() => setOffset(offset + 24)}
-      >
-        다음
-      </button>
     </section>
   );
 }
