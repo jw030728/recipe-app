@@ -211,3 +211,173 @@ test("API 로그인·계정 A/B·공개 전환·삭제 접근 경계", async ({
     await otherContext.close();
   }
 });
+
+async function assistantLogin(
+  page: import("@playwright/test").Page,
+  email = "a@hankki.test",
+) {
+  await page.goto("/auth");
+  await page.getByLabel("이메일", { exact: true }).fill(email);
+  await page.getByLabel("비밀번호", { exact: true }).fill("Test-password-123");
+  await page
+    .getByRole("button", { name: "이메일로 로그인", exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/$/);
+}
+async function openAssistant(
+  page: import("@playwright/test").Page,
+  recipe = "반숙 달걀 김치볶음밥",
+) {
+  await page
+    .getByRole("button", { name: `${recipe} 레시피 보기`, exact: true })
+    .click();
+  await page.getByRole("button", { name: /AI 조리 도우미/ }).click();
+  await expect(page.getByLabel("질문 (최대 300자)")).toBeVisible();
+}
+test("같은 계정 재검증·탭 복귀·생성 중 포커스에서도 대화와 패널 유지", async ({
+  page,
+  context,
+}) => {
+  await assistantLogin(page);
+  await openAssistant(page);
+  await page.getByLabel("질문 (최대 300자)").fill("현재 인분");
+  await page.getByRole("button", { name: "전송", exact: true }).click();
+  await expect(page.locator(".assistant-answer")).toHaveCount(1);
+  await page.route("**/api/user-data", async (route) => {
+    await new Promise((r) => setTimeout(r, 350));
+    await route.continue();
+  });
+  await page.getByLabel("질문 (최대 300자)").fill("남길 입력");
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(
+    page.getByRole("button", { name: "전송", exact: true }),
+  ).toBeDisabled();
+  await expect(page.getByLabel("질문 (최대 300자)")).toHaveValue("남길 입력");
+  await expect(page.locator(".assistant-answer")).toHaveCount(1);
+  await expect(
+    page.getByRole("button", { name: "전송", exact: true }),
+  ).toBeEnabled();
+  const other = await context.newPage();
+  await other.goto("about:blank");
+  await page.bringToFront();
+  await expect(page.locator(".assistant-answer")).toHaveCount(1);
+  await other.close();
+  let calls = 0;
+  await page.route("**/api/cooking-assistant", async (route) => {
+    if (route.request().method() === "POST") {
+      calls++;
+      await new Promise((r) => setTimeout(r, 700));
+    }
+    await route.continue();
+  });
+  await page.getByLabel("질문 (최대 300자)").fill("버터 대체재");
+  await page.getByRole("button", { name: "전송", exact: true }).click();
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(page.locator(".assistant-answer")).toHaveCount(2);
+  expect(calls).toBe(1);
+  await page.getByRole("button", { name: "도우미 닫기" }).click();
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(page.locator(".assistant-panel")).not.toBeVisible();
+  await page.getByRole("button", { name: /AI 조리 도우미/ }).click();
+  await expect(page.locator(".assistant-answer")).toHaveCount(2);
+  await page.getByRole("button", { name: "대화 초기화", exact: true }).click();
+  await expect(page.locator(".assistant-answer")).toHaveCount(0);
+});
+test("화면 크기·회전·키보드 표시 영역과 safe area에서 입력 및 전송 노출", async ({
+  page,
+}, testInfo) => {
+  await assistantLogin(page);
+  await openAssistant(page);
+  await page.getByLabel("질문 (최대 300자)").fill("중불과 약불");
+  for (const [width, height] of [
+    [320, 450],
+    [375, 450],
+    [320, 568],
+    [375, 667],
+    [390, 844],
+    [768, 1024],
+    [667, 375],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await expect
+      .poll(async () =>
+        page.locator(".assistant-panel").evaluate((e) => {
+          const p = e.getBoundingClientRect();
+          const b = e
+            .querySelector('button[type="submit"]')!
+            .getBoundingClientRect();
+          const t = e.querySelector("textarea")!.getBoundingClientRect();
+          return (
+            p.top >= -1 &&
+            p.bottom <= innerHeight + 1 &&
+            b.bottom <= innerHeight &&
+            b.top >= p.top &&
+            t.top >= p.top &&
+            t.bottom <= innerHeight &&
+            e.scrollHeight <= e.clientHeight + 1
+          );
+        }),
+      )
+      .toBe(true);
+    await page.screenshot({
+      path: `/tmp/pr19-${testInfo.project.name}-${width}x${height}.png`,
+    });
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() => {
+    const v = window.visualViewport!;
+    Object.defineProperty(v, "height", { configurable: true, get: () => 340 });
+    Object.defineProperty(v, "offsetTop", {
+      configurable: true,
+      get: () => 70,
+    });
+    v.dispatchEvent(new Event("resize"));
+    document.querySelector<HTMLElement>(
+      ".assistant-panel",
+    )!.style.paddingBottom = "32px";
+  });
+  await expect
+    .poll(async () =>
+      page
+        .getByRole("button", { name: "전송", exact: true })
+        .evaluate((e) => e.getBoundingClientRect().bottom),
+    )
+    .toBeLessThanOrEqual(410);
+  await page.getByRole("button", { name: "전송", exact: true }).click();
+  await expect(page.locator(".assistant-answer")).toContainText("약불");
+});
+test("계정 변경·로그아웃·레시피 전환에서 이전 대화 제거", async ({
+  page,
+  context,
+  request,
+}) => {
+  await assistantLogin(page);
+  await openAssistant(page);
+  await page.getByLabel("질문 (최대 300자)").fill("현재 인분");
+  await page.getByRole("button", { name: "전송", exact: true }).click();
+  await expect(page.locator(".assistant-answer")).toHaveCount(1);
+  await page.getByRole("button", { name: "도우미 닫기" }).click();
+  await page.getByRole("button", { name: "레시피 닫기" }).click();
+  await openAssistant(page, "마늘 오일 파스타");
+  await expect(page.locator(".assistant-answer")).toHaveCount(0);
+  await page.getByLabel("질문 (최대 300자)").fill("현재 인분");
+  await page.getByRole("button", { name: "전송", exact: true }).click();
+  await expect(page.locator(".assistant-answer")).toHaveCount(1);
+  const other = await context.newPage();
+  await assistantLogin(other, "b@hankki.test");
+  await page.bringToFront();
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(page.locator(".assistant-answer")).toHaveCount(0);
+  await expect(page.locator(".assistant-panel")).not.toBeVisible();
+  await openAssistant(page);
+  await page.getByLabel("질문 (최대 300자)").fill("현재 인분");
+  await page.getByRole("button", { name: "전송", exact: true }).click();
+  await expect(page.locator(".assistant-answer")).toHaveCount(1);
+  await request.post("http://127.0.0.1:54329/__test/control", {
+    data: { expired: true },
+  });
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(page.locator(".assistant-answer")).toHaveCount(0);
+  await expect(page.locator(".assistant-panel")).not.toBeVisible();
+  await other.close();
+});

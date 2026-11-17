@@ -13,9 +13,10 @@ export function CookingAssistant(props: {
   const account = useAccount();
   return (
     <AssistantPanel
-      key={`${props.recipeId}:${account.identity}:${account.status}`}
+      key={`${props.recipeId}:${account.identity ?? "guest"}`}
       {...props}
-      authenticated={account.status === "authenticated"}
+      authenticated={!!account.identity}
+      canSend={account.status === "authenticated"}
     />
   );
 }
@@ -24,11 +25,13 @@ function AssistantPanel({
   title,
   servings,
   authenticated,
+  canSend,
 }: {
   recipeId: string;
   title: string;
   servings: ServingSelection;
   authenticated: boolean;
+  canSend: boolean;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
@@ -65,6 +68,28 @@ function AssistantPanel({
   }, []);
   useEffect(() => () => abort.current?.abort(), []);
   useEffect(() => {
+    const viewport = window.visualViewport;
+    const update = () => {
+      dialog.current?.style.setProperty(
+        "--assistant-height",
+        `${viewport?.height ?? window.innerHeight}px`,
+      );
+      dialog.current?.style.setProperty(
+        "--assistant-top",
+        `${viewport?.offsetTop ?? 0}px`,
+      );
+    };
+    update();
+    viewport?.addEventListener("resize", update);
+    viewport?.addEventListener("scroll", update);
+    window.addEventListener("resize", update);
+    return () => {
+      viewport?.removeEventListener("resize", update);
+      viewport?.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+    };
+  }, []);
+  useEffect(() => {
     end.current?.scrollIntoView({ block: "nearest" });
   }, [turns, busy]);
   function cancel() {
@@ -76,6 +101,7 @@ function AssistantPanel({
     if (
       pending.current ||
       !authenticated ||
+      !canSend ||
       !mode ||
       !question.trim() ||
       question.length > 300
@@ -114,7 +140,8 @@ function AssistantPanel({
       if (!controller.signal.aborted) {
         pending.current = false;
         setBusy(false);
-        input.current?.focus();
+        if (document.hasFocus() && dialog.current?.open)
+          input.current?.focus({ preventScroll: true });
       }
     }
   }
@@ -168,15 +195,18 @@ function AssistantPanel({
             닫기
           </button>
         </header>
-        <p>
+        <p className="assistant-recipe">
           {title} · 현재 {servings}인분
         </p>
-        <p className="assistant-hint">
-          {mode === "mock" &&
-            "미리 준비된 안내입니다. 생성형 AI 답변이 아니에요. "}
-          최근 5회 대화만 이 화면에서 유지해요.
-          {!dailyLimitEnforced && " 일일 질문 한도는 아직 적용되지 않았어요."}
-        </p>
+        <details className="assistant-hint">
+          <summary>체험 안내 · 대화 보관 및 사용 제한</summary>
+          <p>
+            {mode === "mock" &&
+              "미리 준비된 안내입니다. 생성형 AI 답변이 아니에요. "}
+            최근 5회 대화만 이 화면에서 유지해요.
+            {!dailyLimitEnforced && " 일일 질문 한도는 아직 적용되지 않았어요."}
+          </p>
+        </details>
         <div
           className="assistant-log"
           role="log"
@@ -226,7 +256,9 @@ function AssistantPanel({
               rows={2}
             />
             <div className="assistant-actions">
-              <span>{question.length}/300</span>
+              <span aria-live="polite">
+                {canSend ? `${question.length}/300` : "로그인 확인 중"}
+              </span>
               <button
                 type="button"
                 disabled={busy || !turns.length}
@@ -239,7 +271,7 @@ function AssistantPanel({
               </button>
               <button
                 type="submit"
-                disabled={busy || !mode || !question.trim()}
+                disabled={busy || !canSend || !mode || !question.trim()}
               >
                 {busy ? "전송 중…" : "전송"}
               </button>

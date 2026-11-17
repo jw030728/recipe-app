@@ -121,3 +121,94 @@
     padding: 18px 16px max(16px, env(safe-area-inset-bottom));
   }
 }
+
+/* Fit the visual viewport when a software keyboard or browser chrome reduces it. */
+.assistant-panel {
+  box-sizing: border-box;
+  inset: var(--assistant-top, 0px) 0 auto auto;
+  height: min(100dvh, var(--assistant-height, 100dvh));
+  max-height: min(100dvh, var(--assistant-height, 100dvh));
+  overflow: hidden;
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
+}
+.assistant-panel[open] {
+  gap: 8px;
+}
+.assistant-panel > header,
+.assistant-panel > form,
+.assistant-panel > p,
+.assistant-panel > details {
+  flex-shrink: 0;
+}
+.assistant-panel header > div {
+  min-width: 0;
+}
+.assistant-panel header > button {
+  flex-shrink: 0;
+}
+.assistant-recipe {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 0.875rem;
+}
+.assistant-hint summary {
+  cursor: pointer;
+  min-height: 24px;
+}
+.assistant-hint[open] {
+  max-height: 70px;
+  overflow: auto;
+}
+.assistant-log {
+  min-height: 0;
+  overflow-wrap: anywhere;
+}
+.assistant-panel textarea {
+  resize: none;
+  min-height: 48px;
+  height: 56px;
+  max-height: 56px;
+}
+.assistant-actions span {
+  font-size: 0.75rem;
+}
+.assistant-actions button {
+  white-space: nowrap;
+}
+.assistant-panel > [role="alert"] {
+  max-height: 40px;
+  overflow: auto;
+  font-size: 0.8rem;
+}
+@media (max-width: 640px) {
+  .assistant-panel {
+    top: calc(
+      var(--assistant-top, 0px) + var(--assistant-height, 100dvh) -
+        min(85dvh, var(--assistant-height, 100dvh))
+    );
+    bottom: auto;
+    height: min(85dvh, var(--assistant-height, 100dvh));
+    padding: 12px 12px max(12px, env(safe-area-inset-bottom));
+  }
+  .assistant-panel h2 {
+    font-size: 1.05rem;
+  }
+  .assistant-panel form {
+    gap: 6px;
+  }
+  .assistant-panel form > label {
+    font-size: 0.8rem;
+  }
+}
+@media (max-height: 500px) {
+  .assistant-hint[open] {
+    max-height: 48px;
+  }
+  .assistant-panel[open] {
+    gap: 6px;
+  }
+  .assistant-panel header span {
+    font-size: 0.7rem;
+  }
+}
