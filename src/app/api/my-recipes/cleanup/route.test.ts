@@ -10,9 +10,21 @@ vi.mock("@/lib/supabase/server", () => ({
   createSupabaseServerClient: async () => ({
     auth: { getUser: mock.auth },
     storage: { from: () => ({ list: mock.list, remove: mock.remove }) },
-    from: () => ({ select: () => ({ eq: () => ({ eq: mock.used }) }) }),
+    from: (table: string) =>
+      table === "recipe_public_media"
+        ? {
+            select: () => ({
+              eq: () => ({
+                order: () => ({
+                  range: async () => ({ data: [], error: null }),
+                }),
+              }),
+            }),
+          }
+        : { select: () => ({ eq: () => ({ eq: mock.used }) }) },
   }),
 }));
+vi.mock("server-only", () => ({}));
 import { POST } from "./route";
 const request = (owner = "a", origin = "https://hankki.test") =>
   new NextRequest("https://hankki.test/api/my-recipes/cleanup", {

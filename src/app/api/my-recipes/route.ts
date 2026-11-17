@@ -1,3 +1,4 @@
+import { discardPublicPhoto } from "@/features/community/media";
 import { NextRequest, NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { requestOrigin } from "@/lib/request-origin";
@@ -97,7 +98,12 @@ export async function POST(request: NextRequest) {
           },
           409,
         );
-      let warning = "";
+      let warning = (await discardPublicPhoto(
+        client,
+        result.data.public_photo_path,
+      ))
+        ? ""
+        : "공개용 사진 정리를 다시 시도해 주세요.";
       if (result.data.photo_path) {
         const removed = await client.storage
           .from("recipe-photos")

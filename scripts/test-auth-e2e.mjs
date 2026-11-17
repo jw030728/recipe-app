@@ -7,6 +7,7 @@ const env = {
   NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:54329",
   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_local_auth_fixture",
   NEXT_PUBLIC_APP_URL: "http://127.0.0.1:3101",
+  SUPABASE_SECRET_KEY: "sb_secret_local_fixture_only",
   HANKKI_AUTH_E2E: "1",
 };
 function run(command, args) {

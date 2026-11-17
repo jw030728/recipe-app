@@ -1,0 +1,113 @@
+.community-page {
+  max-width: 1100px;
+  margin: auto;
+  padding: 24px 18px 80px;
+  color: var(--green);
+}
+.community-page h1 {
+  font-size: 28px;
+  font-weight: 700;
+  margin: 20px 0;
+}
+.community-page h2 {
+  font-size: 20px;
+  font-weight: 650;
+}
+.community-page p {
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+.community-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: end;
+  margin: 24px 0;
+}
+.community-filters label {
+  display: block;
+  flex: 1;
+  min-width: 150px;
+}
+.community-page input,
+.community-page select {
+  display: block;
+  width: 100%;
+  font: inherit;
+  font-size: 16px;
+  padding: 10px;
+  border: 1px solid #b8c5ab;
+  border-radius: 8px;
+  background: #fffefa;
+  box-sizing: border-box;
+}
+.community-page button,
+.community-share button {
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 1px solid #b8c5ab;
+  border-radius: 8px;
+  background: #edf0e6;
+  color: var(--green);
+  font: inherit;
+}
+.community-page button:disabled {
+  opacity: 0.5;
+}
+.community-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 22px;
+  list-style: none;
+  padding: 0;
+}
+.community-card {
+  display: block;
+  border: 1px solid #e2e7d7;
+  border-radius: 16px;
+  overflow: hidden;
+  background: #fffefa;
+  height: 100%;
+}
+.community-visual {
+  height: 210px;
+  background: #edf0e6;
+  display: flex;
+  justify-content: center;
+}
+.community-visual img,
+.community-visual svg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.community-card-body {
+  padding: 18px;
+}
+.community-card-body p {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.community-page nav {
+  display: flex;
+  gap: 15px;
+  align-items: center;
+  margin-top: 24px;
+}
+.community-share {
+  margin: 15px 0;
+}
+.community-share [role="status"] {
+  display: block;
+  font-size: 13px;
+}
+.community-share input {
+  max-width: 100%;
+  font-size: 16px;
+}
+.community-page :focus-visible {
+  outline: 3px solid var(--orange);
+  outline-offset: 3px;
+}

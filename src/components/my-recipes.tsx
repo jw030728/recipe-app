@@ -27,7 +27,9 @@ export function MyRecipes() {
     <main className="my-recipes">
       <Link href="/">← 레시피 탐색</Link>
       <h1>나만의 레시피</h1>
-      <p>내 계정에서만 볼 수 있는 비공개 요리 기록이에요.</p>
+      <p>
+        레시피는 처음에는 비공개예요. 원하는 레시피만 직접 공개할 수 있어요.
+      </p>
       {account.status === "error" && (
         <p role="alert">
           {account.message}
@@ -653,6 +655,61 @@ function Workspace({
                 .map((row) => (
                   <li key={row.id}>
                     <h2>{row.document.title}</h2>
+                    <p>
+                      공개 상태 ·{" "}
+                      {row.visibility === "public" ? "공개" : "비공개"}
+                    </p>
+                    {row.visibility === "public" && (
+                      <Link
+                        href={`/recipes/community/${row.id}`}
+                        prefetch={false}
+                      >
+                        공개 페이지 보기
+                      </Link>
+                    )}
+                    <button
+                      disabled={busy}
+                      onClick={async () => {
+                        const visibility =
+                          row.visibility === "public" ? "private" : "public";
+                        if (
+                          !confirm(
+                            visibility === "public"
+                              ? "레시피 내용·사진·표시 이름을 누구나 볼 수 있도록 공개할까요?"
+                              : "비공개로 바꾸면 기존 공유 링크의 새 조회가 차단됩니다. 변경할까요?",
+                          )
+                        )
+                          return;
+                        setBusy(true);
+                        try {
+                          const response = await fetch(
+                            "/api/my-recipes/visibility",
+                            {
+                              method: "POST",
+                              headers: { "Content-Type": "application/json" },
+                              body: JSON.stringify({
+                                id: row.id,
+                                revision: row.revision,
+                                visibility,
+                                expectedUserId: owner,
+                              }),
+                            },
+                          );
+                          const data = await response.json();
+                          if (!response.ok) throw Error(data.message);
+                          replace(data.recipe);
+                          setMessage(data.message + " " + (data.warning || ""));
+                        } catch (e) {
+                          setMessage((e as Error).message);
+                        } finally {
+                          setBusy(false);
+                        }
+                      }}
+                    >
+                      {row.visibility === "public"
+                        ? "비공개로 변경"
+                        : "공개하기"}
+                    </button>
                     <p>{row.document.description}</p>
                     <time>
                       {new Date(row.updated_at).toLocaleString("ko-KR")}

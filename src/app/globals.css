@@ -948,6 +948,7 @@ input {
   backdrop-filter: blur(4px);
 }
 .detail-visual {
+  overflow: hidden;
   position: relative;
   height: 220px;
   display: grid;

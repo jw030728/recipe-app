@@ -1,3 +1,4 @@
+import { discardPublicPhoto } from "@/features/community/media";
 import { NextRequest, NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { requestOrigin } from "@/lib/request-origin";
@@ -56,6 +57,32 @@ export async function POST(request: NextRequest) {
         if (result.error) throw result.error;
         removed++;
       }
+    }
+    // Registry survives recipe deletion so owners can clean public-copy orphans.
+    const media = [];
+    for (let offset = 0; ; offset += 100) {
+      const page = await client
+        .from("recipe_public_media")
+        .select("*")
+        .eq("user_id", user.id)
+        .order("path")
+        .range(offset, offset + 99);
+      if (page.error) throw page.error;
+      media.push(...page.data);
+      if (page.data.length < 100) break;
+    }
+    for (const item of media) {
+      if (Date.parse(item.created_at) > Date.now() - 86400000) continue;
+      const used = await client
+        .from("user_recipes")
+        .select("id")
+        .eq("user_id", user.id)
+        .eq("public_photo_path", item.path);
+      if (used.error) throw used.error;
+      if (used.data.length) continue;
+      if (!(await discardPublicPhoto(client, item.path)))
+        throw Error("Cleanup failed");
+      removed++;
     }
     return json({
       message: `사용하지 않는 사진 ${removed}개를 정리했어요. 최근 24시간 사진은 보호합니다.`,

@@ -59,7 +59,7 @@ npm --cache /workspace/work/npm-cache ci
 cp .env.example .env.local
 ```
 
-`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`에 본인 프로젝트의 공개 값을 설정하면 `npm run check:supabase`로 실제 API 응답을 검사할 수 있습니다. Vercel 변수는 Codex/로컬에 자동 전달되지 않습니다. 레시피는 로컬 카탈로그를 유지하고 로그인 사용자 자료만 DB에 연결합니다. 클라이언트는 호출 시 설정 오류를 명확히 안내합니다. Secret key, service_role key, DB 비밀번호는 사용하지 않습니다. `.env.local`은 Git에서 제외됩니다. [브라우저·서버 구분, 연결 검사와 인증·SQL 설정](supabase/README.md)를 참고하세요.
+`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`에 본인 프로젝트의 공개 값을 설정하면 `npm run check:supabase`로 실제 API 응답을 검사할 수 있습니다. Vercel 변수는 Codex/로컬에 자동 전달되지 않습니다. 레시피는 로컬 카탈로그를 유지하고 로그인 사용자 자료만 DB에 연결합니다. 클라이언트는 호출 시 설정 오류를 명확히 안내합니다. 일반 인증·DB 요청은 Publishable key와 RLS를 사용합니다. 공개 사진 프록시에만 서버 전용 Secret key가 필요하며 브라우저에는 노출하지 않습니다. service_role key와 DB 비밀번호는 사용하지 않습니다. `.env.local`은 Git에서 제외됩니다. [브라우저·서버 구분, 연결 검사와 인증·SQL 설정](supabase/README.md)를 참고하세요.
 
 프로덕션 실행:
 
@@ -166,3 +166,7 @@ Next.js의 서버 기능을 그대로 네이티브 앱에 포함할 수 있는 �
 ## 나만의 레시피
 
 로그인 후 계정 화면의 **나만의 레시피 관리**에서 개인 레시피를 작성·수정·삭제합니다. 재료 자동완성, 1·2·4인분과 공통 계량 표시를 재사용하며 사진은 비공개 Storage로 보관합니다. 운영에서는 신규 SQL을 별도로 적용해야 합니다. [구조·마이그레이션·사진 정책·수용 검사](docs/private-recipes.md)를 참고하세요.
+
+## 공개 레시피 공유
+
+PR #10의 화면·RLS·사진 프록시와 수동 운영 적용 순서는 [공개 레시피 공유 안내](docs/public-recipe-sharing.md)를 참고하세요. 신규 SQL 적용과 서버 전용 환경 변수 설정은 배포 전에 필요합니다.

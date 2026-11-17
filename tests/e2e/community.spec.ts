@@ -1,0 +1,350 @@
+import { expect, test, type Page } from "@playwright/test";
+import { newDraft } from "../../src/features/my-recipes/domain";
+test.skip(!process.env.HANKKI_AUTH_E2E, "Use isolated Auth fixture");
+const origin = "http://127.0.0.1:3101";
+const png = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=",
+  "base64",
+);
+async function login(page: Page, email = "a@hankki.test") {
+  await page.goto("/auth");
+  await page.getByLabel("이메일", { exact: true }).fill(email);
+  await page.getByLabel("비밀번호", { exact: true }).fill("Test-password-123");
+  await page
+    .getByRole("button", { name: "이메일로 로그인", exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/$/);
+  return (await (await page.request.get("/api/user-data")).json()).user
+    .id as string;
+}
+async function create(
+  page: Page,
+  owner: string,
+  title = "공개 달걀 요리",
+  category = "한식",
+) {
+  const document = newDraft();
+  document.title = title;
+  document.category = category;
+  document.description = "내가 만든 맛있는 요리";
+  document.base_servings = 2;
+  document.ingredients[0] = {
+    ...document.ingredients[0],
+    name: "달걀",
+    quantity: "2",
+    unit: "개",
+  };
+  document.steps[0].description = "달걀을 충분히 익힌다";
+  const r = await page.request.post("/api/my-recipes", {
+    headers: { Origin: origin },
+    data: {
+      action: "save",
+      expectedUserId: owner,
+      id: crypto.randomUUID(),
+      revision: null,
+      document,
+    },
+  });
+  expect(r.status()).toBe(200);
+  return (await r.json()).recipe;
+}
+async function visibility(
+  page: Page,
+  owner: string,
+  row: { id: string; revision: number },
+  value = "public",
+) {
+  const r = await page.request.post("/api/my-recipes/visibility", {
+    headers: { Origin: origin },
+    data: {
+      expectedUserId: owner,
+      id: row.id,
+      revision: row.revision,
+      visibility: value,
+    },
+  });
+  expect(r.status()).toBe(200);
+  return (await r.json()).recipe;
+}
+async function photo(
+  page: Page,
+  owner: string,
+  row: { id: string; revision: number },
+  bytes = png,
+) {
+  const r = await page.request.post("/api/my-recipes/photo", {
+    headers: { Origin: origin },
+    multipart: {
+      owner,
+      id: row.id,
+      revision: String(row.revision),
+      photo: { name: "photo.png", mimeType: "image/png", buffer: bytes },
+    },
+  });
+  expect(r.status()).toBe(200);
+  return (await r.json()).recipe;
+}
+test.beforeEach(async ({ request }) => {
+  await request.post("http://127.0.0.1:54329/__test/reset");
+});
+test("공개 확인·익명 링크·작성자·공유·인분·비공개 철회와 사진 차단", async ({
+  page,
+  browser,
+}) => {
+  const owner = await login(page);
+  await page.request.post("/api/user-data", {
+    headers: { Origin: origin },
+    data: {
+      action: "update-profile",
+      expectedUserId: owner,
+      displayName: "한끼 작성자",
+    },
+  });
+  let row = await photo(page, owner, await create(page, owner));
+  const guest = await browser.newContext();
+  const visitor = await guest.newPage();
+  try {
+    expect(
+      (await visitor.request.get(`/api/community/photo?id=${row.id}`)).status(),
+    ).toBe(404);
+    await page.goto("/my-recipes");
+    page.once("dialog", (d) => d.dismiss());
+    await page.getByRole("button", { name: "공개하기", exact: true }).click();
+    await expect(page.getByText("공개 상태 · 비공개")).toBeVisible();
+    page.once("dialog", (d) => d.accept());
+    await page.getByRole("button", { name: "공개하기", exact: true }).click();
+    await expect(
+      page.getByText("공개 상태 · 공개", { exact: true }),
+    ).toBeVisible();
+    const response = await visitor.request.get(`/api/community?id=${row.id}`);
+    const body = await response.json();
+    expect(body.recipes).toHaveLength(1);
+    expect(JSON.stringify(body)).not.toContain(owner);
+    expect(JSON.stringify(body)).not.toContain("a@hankki.test");
+    expect(JSON.stringify(body)).not.toContain(row.photo_path);
+    expect(
+      (await visitor.request.get(`/api/community/photo?id=${row.id}`)).status(),
+    ).toBe(200);
+    await visitor.addInitScript(() => {
+      Object.defineProperty(navigator, "clipboard", {
+        value: {
+          writeText: async (text: string) => {
+            document.documentElement.dataset.copied = text;
+          },
+        },
+      });
+    });
+    await visitor.goto(`/recipes/community/${row.id}`);
+    await expect(visitor).toHaveTitle("공개 달걀 요리 | 한끼");
+    const dialog = visitor.getByRole("dialog");
+    await expect(dialog.getByText("작성자 · 한끼 작성자")).toBeVisible();
+    await expect(dialog.locator(".measurement-value")).toHaveText("2개");
+    await dialog.getByRole("combobox", { name: "재료 분량" }).selectOption("4");
+    await expect(dialog.locator(".measurement-value")).toHaveText("4개");
+    await dialog.getByRole("button", { name: "공유 링크 복사" }).click();
+    await expect(
+      dialog.getByText("링크를 복사했어요.", { exact: true }),
+    ).toContainText("링크를 복사했어요");
+    expect(await visitor.locator("html").getAttribute("data-copied")).toBe(
+      `${origin}/recipes/community/${row.id}`,
+    );
+    page.once("dialog", (d) => d.accept());
+    await page.getByRole("button", { name: "비공개로 변경" }).click();
+    await expect(page.getByText("공개 상태 · 비공개")).toBeVisible();
+    expect(
+      (await visitor.request.get(`/api/community/photo?id=${row.id}`)).status(),
+    ).toBe(404);
+    expect(
+      (await (await visitor.request.get(`/api/community?id=${row.id}`)).json())
+        .recipes,
+    ).toEqual([]);
+    await visitor.goto(`/recipes/community/${row.id}`);
+    await expect(
+      visitor.getByRole("heading", { name: "레시피를 찾을 수 없어요" }),
+    ).toBeVisible();
+    row = (await (await page.request.get("/api/my-recipes")).json()).recipes[0];
+    row = await visibility(page, owner, row);
+    const deleted = await page.request.post("/api/my-recipes", {
+      headers: { Origin: origin },
+      data: {
+        action: "delete",
+        expectedUserId: owner,
+        id: row.id,
+        revision: row.revision,
+      },
+    });
+    expect(deleted.status()).toBe(200);
+    expect(
+      (await visitor.request.get(`/api/community/photo?id=${row.id}`)).status(),
+    ).toBe(404);
+    await visitor.goto(`/recipes/community/${row.id}`);
+    await expect(
+      visitor.getByRole("heading", { name: "레시피를 찾을 수 없어요" }),
+    ).toBeVisible();
+  } finally {
+    await guest.close();
+  }
+});
+test("목록 제목 검색·카테고리·최근 수정순·빈 목록 및 좁은 화면", async ({
+  page,
+  browser,
+}) => {
+  const owner = await login(page);
+  let first = await visibility(
+    page,
+    owner,
+    await create(page, owner, "한식 달걀", "한식"),
+  );
+  await visibility(
+    page,
+    owner,
+    await create(page, owner, "양식 토스트", "양식"),
+  );
+  const edited = await page.request.post("/api/my-recipes", {
+    headers: { Origin: origin },
+    data: {
+      action: "save",
+      expectedUserId: owner,
+      id: first.id,
+      revision: first.revision,
+      document: { ...first.document, description: "최신 수정" },
+    },
+  });
+  expect(edited.status()).toBe(200);
+  first = (await edited.json()).recipe;
+  const context = await browser.newContext();
+  const guest = await context.newPage();
+  try {
+    await guest.goto("/recipes/community");
+    await expect(guest.locator(".community-card")).toHaveCount(2);
+    await expect(guest.locator(".community-card h2").first()).toHaveText(
+      "양식 토스트",
+    );
+    await guest
+      .getByRole("combobox", { name: "정렬", exact: true })
+      .selectOption("updated");
+    await guest.getByRole("button", { name: "검색", exact: true }).click();
+    await expect(guest.locator(".community-card h2").first()).toHaveText(
+      "한식 달걀",
+    );
+    await guest
+      .getByRole("combobox", { name: "카테고리", exact: true })
+      .selectOption("양식");
+    await guest.getByRole("button", { name: "검색", exact: true }).click();
+    await expect(guest.locator(".community-card")).toHaveCount(1);
+    await guest
+      .getByRole("searchbox", { name: "레시피 제목" })
+      .fill("없는 요리");
+    await guest.getByRole("button", { name: "검색", exact: true }).click();
+    await expect(
+      guest.getByText("조건에 맞는 공개 레시피가 없어요."),
+    ).toBeVisible();
+    for (const width of [320, 375, 768, 1280]) {
+      await guest.setViewportSize({ width, height: 850 });
+      expect(
+        await guest.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      ).toBe(true);
+    }
+  } finally {
+    await context.close();
+  }
+});
+test("B 수정·공개 전환 차단과 공개 사진 교체·삭제·업로드 실패 복구", async ({
+  page,
+  browser,
+}) => {
+  const owner = await login(page);
+  let row = await photo(page, owner, await create(page, owner));
+  await page.request.post("http://127.0.0.1:54329/__test/control", {
+    data: { photoFailure: true },
+  });
+  const failed = await page.request.post("/api/my-recipes/visibility", {
+    headers: { Origin: origin },
+    data: {
+      expectedUserId: owner,
+      id: row.id,
+      revision: row.revision,
+      visibility: "public",
+    },
+  });
+  expect(failed.status()).toBe(503);
+  expect(
+    (await (await page.request.get("/api/my-recipes")).json()).recipes[0]
+      .visibility,
+  ).toBe("private");
+  await page.request.post("http://127.0.0.1:54329/__test/control", {
+    data: { photoFailure: false },
+  });
+  row = await visibility(page, owner, row);
+  const context = await browser.newContext();
+  const b = await context.newPage();
+  try {
+    const bOwner = await login(b, "b@hankki.test");
+    expect(
+      (await (await b.request.get(`/api/community?id=${row.id}`)).json())
+        .recipes,
+    ).toHaveLength(1);
+    expect(
+      (
+        await b.request.post("/api/my-recipes/visibility", {
+          headers: { Origin: origin },
+          data: {
+            expectedUserId: bOwner,
+            id: row.id,
+            revision: row.revision,
+            visibility: "private",
+          },
+        })
+      ).status(),
+    ).toBe(404);
+    expect(
+      (
+        await b.request.post("/api/my-recipes", {
+          headers: { Origin: origin },
+          data: {
+            expectedUserId: bOwner,
+            action: "delete",
+            id: row.id,
+            revision: row.revision,
+          },
+        })
+      ).status(),
+    ).toBe(409);
+    row = await photo(
+      page,
+      owner,
+      row,
+      Buffer.concat([png, Buffer.from("new")]),
+    );
+    expect(
+      (await b.request.get(`/api/community/photo?id=${row.id}`)).status(),
+    ).toBe(200);
+    const removed = await page.request.post("/api/my-recipes/photo", {
+      headers: { Origin: origin },
+      multipart: {
+        owner,
+        id: row.id,
+        revision: String(row.revision),
+        remove: "true",
+      },
+    });
+    expect(removed.status()).toBe(200);
+    expect(
+      (await b.request.get(`/api/community/photo?id=${row.id}`)).status(),
+    ).toBe(404);
+    expect(
+      (await (await b.request.get(`/api/community?id=${row.id}`)).json())
+        .recipes,
+    ).toHaveLength(1);
+    row = (await removed.json()).recipe;
+    await visibility(page, owner, row, "private");
+    expect(
+      (await (await b.request.get(`/api/community?id=${row.id}`)).json())
+        .recipes,
+    ).toEqual([]);
+  } finally {
+    await context.close();
+  }
+});

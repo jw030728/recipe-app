@@ -14,7 +14,7 @@ select pg_temp.ok((select revision=2 and document->>'title'='수정한 요리' f
 update public.user_recipes set document=jsonb_set(document,'{title}','"오래된 창"') where revision=1;
 select pg_temp.ok((select document->>'title'='수정한 요리' from public.user_recipes),'stale revision cannot overwrite');
 select pg_temp.denied($q$update public.user_recipes set document=jsonb_set(document,'{ingredients,0,quantity}','"-1"')$q$,'nested invalid quantity blocked at DB');
-select pg_temp.denied($q$update public.user_recipes set visibility='public'$q$,'public visibility disabled');
+select pg_temp.denied($q$update public.user_recipes set visibility='friends'$q$,'unsupported visibility rejected');
 insert into storage.objects(bucket_id,name) values('recipe-photos','66666666-6666-4666-8666-666666666666/88888888-8888-4888-8888-888888888888/a.png');
 select pg_temp.ok((select count(*)=1 from storage.objects),'owner uploads private photo');
 select pg_temp.denied($q$insert into storage.objects(bucket_id,name) values('recipe-photos','66666666-6666-4666-8666-666666666666/nonexistent/a.png')$q$,'photo requires existing owned recipe');

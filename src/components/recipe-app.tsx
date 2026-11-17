@@ -223,6 +223,7 @@ function RecipeAppContent({ recipes, ingredients }: RecipeAppProps) {
           ))}
         </nav>
         <div className="account-controls">
+          <Link href="/recipes/community">공개 레시피</Link>
           <span className="sample-badge">
             <span />
             샘플 레시피
