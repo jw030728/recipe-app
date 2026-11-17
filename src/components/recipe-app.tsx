@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useMemo, useState } from "react";
+import { SavedCommunityRecipes } from "./community-interactions";
 import Link from "next/link";
 import { useAccount } from "./account-provider";
 import { isSavedIds } from "@/features/account/domain";
@@ -289,6 +290,7 @@ function RecipeAppContent({ recipes, ingredients }: RecipeAppProps) {
             브라우저에 저장할 수 없어 이번 방문에서만 변경 내용이 유지돼요.
           </p>
         )}
+        {view === "saved" && <SavedCommunityRecipes />}
         {view === "home" && (
           <>
             <section className="greeting">

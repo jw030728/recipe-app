@@ -1960,3 +1960,53 @@ input {
 .community-explore-button:hover {
   background: #45603b;
 }
+.community-reactions {
+  margin: 24px 0;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #fffefa;
+}
+.community-reactions button {
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid #b8c5ab;
+  border-radius: 8px;
+  background: #edf0e6;
+  color: var(--green);
+  font: inherit;
+}
+.community-reactions button[aria-pressed="true"] {
+  background: var(--green);
+  color: white;
+}
+.community-reactions button:disabled {
+  opacity: 0.5;
+}
+.community-reactions textarea {
+  display: block;
+  width: 100%;
+  font: inherit;
+  font-size: 16px;
+  padding: 10px;
+  border: 1px solid #b8c5ab;
+  border-radius: 8px;
+  box-sizing: border-box;
+}
+.community-reactions ul {
+  list-style: none;
+  padding: 0;
+}
+.community-reactions li {
+  padding: 16px 0;
+  border-bottom: 1px solid var(--line);
+}
+.community-reactions time {
+  font-size: 12px;
+  color: #758167;
+}
+.reaction-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
