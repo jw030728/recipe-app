@@ -8,6 +8,7 @@ export default defineConfig({
     "preferences.spec.ts",
     "my-recipes.spec.ts",
     "community.spec.ts",
+    "cooking-assistant.spec.ts",
   ],
   testIgnore: [],
   workers: 1,

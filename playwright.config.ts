@@ -7,6 +7,7 @@ export default defineConfig({
     "preferences.spec.ts",
     "my-recipes.spec.ts",
     "community.spec.ts",
+    "cooking-assistant.spec.ts",
   ],
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
