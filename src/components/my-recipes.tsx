@@ -1,4 +1,11 @@
 "use client";
+import {
+  readDraft,
+  writeDraft,
+  removeDraft,
+  type LocalDraft,
+} from "@/features/my-recipes/local-draft";
+import { useLeaveGuard } from "@/features/my-recipes/use-leave-guard";
 import Link from "next/link";
 import Image from "next/image";
 import { useEffect, useState, useRef } from "react";
@@ -110,7 +117,51 @@ function Workspace({
     },
     [photoPreview],
   );
-  function startEditor(value: NonNullable<typeof edit>) {
+  const [recovery, setRecovery] = useState<{
+    value: NonNullable<typeof edit>;
+    local: LocalDraft;
+  } | null>(null);
+  const [draftStatus, setDraftStatus] = useState("");
+  const [target, setTarget] = useState("new");
+  const baseline = useRef("");
+  useLeaveGuard(dirty);
+  useEffect(() => {
+    if (!edit || !dirty || !target) {
+      return;
+    }
+    const local: LocalDraft = {
+      version: 1,
+      owner,
+      target,
+      id: edit.id,
+      revision: edit.revision,
+      draft: edit.draft,
+      stage,
+      photoChanged: pendingPhoto !== undefined,
+      savedAt: Date.now(),
+    };
+    try {
+      writeDraft(localStorage, local);
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- Report the result of synchronizing browser storage.
+      setDraftStatus("이 기기에 임시 저장했어요 · 7일 동안 복구 가능");
+    } catch {
+      setDraftStatus(
+        "이 기기에 임시 저장하지 못했어요. 저장소 여유 공간·설정을 확인하고 이동 전에 저장해 주세요.",
+      );
+    }
+  }, [edit, dirty, target, owner, stage, pendingPhoto]);
+  function clearLocal(t: string) {
+    try {
+      removeDraft(localStorage, owner, t);
+    } catch {
+      setMessage(
+        "임시 초안을 삭제하지 못했어요. 브라우저 저장소 설정을 확인해 주세요.",
+      );
+    }
+  }
+  function openEditor(value: NonNullable<typeof edit>) {
+    setTarget(value.revision === null ? "new" : value.id);
+    baseline.current = JSON.stringify(value.draft);
     setStage(0);
     setErrors({});
     setPendingPhoto(undefined);
@@ -118,6 +169,19 @@ function Workspace({
     setEdit(value);
     setDirty(false);
     setMessage("");
+    setDraftStatus("");
+  }
+  function startEditor(value: NonNullable<typeof edit>) {
+    let local: LocalDraft | null = null;
+    try {
+      local = readDraft(
+        localStorage,
+        owner,
+        value.revision === null ? "new" : value.id,
+      );
+    } catch {}
+    if (local) setRecovery({ value, local });
+    else openEditor(value);
   }
   function go(next: number) {
     if (!edit) return;
@@ -163,25 +227,7 @@ function Workspace({
       });
     return () => controller.abort();
   }, [owner]);
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (e: BeforeUnloadEvent) => {
-      e.preventDefault();
-    };
-    const click = (e: MouseEvent) => {
-      if (
-        (e.target as HTMLElement).closest("a[href]") &&
-        !confirm("저장하지 않은 내용을 버리고 이동할까요?")
-      )
-        e.preventDefault();
-    };
-    window.addEventListener("beforeunload", warn);
-    document.addEventListener("click", click, true);
-    return () => {
-      window.removeEventListener("beforeunload", warn);
-      document.removeEventListener("click", click, true);
-    };
-  }, [dirty]);
+
   async function write(body: unknown) {
     const r = await fetch("/api/my-recipes", {
       method: "POST",
@@ -268,6 +314,7 @@ function Workspace({
           return;
         }
       } else setMessage("레시피를 저장했어요.");
+      if (target) clearLocal(target);
       setEdit(null);
       setDirty(false);
       requestAnimationFrame(() => window.scrollTo({ top: 0 }));
@@ -280,7 +327,12 @@ function Workspace({
     }
   }
   function close() {
-    if (!dirty || confirm("저장하지 않은 내용을 버릴까요?")) {
+    if (
+      !dirty ||
+      confirm(
+        "작성 화면을 닫을까요? 임시 저장에 성공한 내용만 이어서 작성할 수 있어요.",
+      )
+    ) {
       setEdit(null);
       setDirty(false);
     }
@@ -288,7 +340,15 @@ function Workspace({
   const change = (draft: RecipeDraft) => {
     if (edit) {
       setEdit({ ...edit, draft });
-      setDirty(true);
+      setDirty(
+        JSON.stringify(draft) !== baseline.current ||
+          pendingPhoto !== undefined,
+      );
+      if (
+        JSON.stringify(draft) === baseline.current &&
+        pendingPhoto === undefined
+      )
+        clearLocal(target);
     }
   };
   const move = <T,>(items: T[], index: number, delta: number) => {
@@ -303,12 +363,81 @@ function Workspace({
           {message}
         </p>
       )}
+      {recovery && (
+        <section className="my-notice" aria-label="임시 초안 복구">
+          <h2>이어서 작성할 초안이 있어요</h2>
+          <p>
+            이 기기에 임시 저장된 내용입니다. 서버 레시피는 저장 버튼을 누르기
+            전까지 변경되지 않아요.
+          </p>
+          {recovery.local.revision !== recovery.value.revision && (
+            <p>
+              서버 버전이 변경되었어요. 초안은 복구할 수 있지만 저장 전 최신
+              레시피와 비교해 주세요. 충돌 시 서버가 저장을 차단합니다.
+            </p>
+          )}
+          {recovery.local.photoChanged && (
+            <p>
+              사진 변경은 복구되지 않아요. 사진을 다시 선택하거나 삭제해 주세요.
+            </p>
+          )}
+          <button
+            onClick={() => {
+              const { value, local } = recovery;
+              openEditor({
+                ...value,
+                id: local.id,
+                revision: local.revision,
+                draft: local.draft,
+              });
+              baseline.current = JSON.stringify(value.draft);
+              setTarget(local.target);
+              setStage(local.stage);
+              setDirty(true);
+              if (local.photoChanged)
+                setMessage(
+                  "사진 변경은 복구되지 않았어요. 사진을 다시 선택하거나 삭제해 주세요.",
+                );
+              setRecovery(null);
+            }}
+          >
+            이어서 작성
+          </button>
+          <button
+            onClick={() => {
+              clearLocal(recovery.local.target);
+              openEditor(recovery.value);
+              setRecovery(null);
+            }}
+          >
+            새로 시작
+          </button>
+          <button onClick={() => setRecovery(null)}>취소</button>
+        </section>
+      )}
       {edit ? (
         <>
           <button type="button" onClick={close} disabled={busy}>
             ← 목록으로
           </button>
           <h2>{edit.revision === null ? "새 레시피" : "레시피 수정"}</h2>
+          <p role="status">
+            {draftStatus ||
+              "입력 내용은 이 기기에만 임시 저장돼요. 공용 기기에서는 초안을 폐기해 주세요."}
+          </p>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              if (confirm("임시 초안과 현재 입력을 폐기할까요?")) {
+                if (target) clearLocal(target);
+                setEdit(null);
+                setDirty(false);
+              }
+            }}
+          >
+            초안 폐기
+          </button>
           <nav className="wizard-progress" aria-label="레시피 작성 단계">
             <ol>
               {stages.map((label, index) => {

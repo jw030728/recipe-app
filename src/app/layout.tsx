@@ -1,3 +1,4 @@
+import Script from "next/script";
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { AccountProvider } from "@/components/account-provider";
@@ -20,6 +21,10 @@ export default function RootLayout({
   return (
     <html lang="ko">
       <body>
+        <Script
+          id="recipe-leave-guard"
+          strategy="beforeInteractive"
+        >{`window.addEventListener('popstate',function(event){window.__hankkiRecipeLeave?.(event)},true);`}</Script>
         <AccountProvider>{children}</AccountProvider>
       </body>
     </html>
