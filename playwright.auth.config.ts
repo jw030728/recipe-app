@@ -7,6 +7,7 @@ export default defineConfig({
     "auth.spec.ts",
     "preferences.spec.ts",
     "my-recipes.spec.ts",
+    "recipe-drafts.spec.ts",
     "community.spec.ts",
     "cooking-assistant.spec.ts",
   ],
