@@ -508,6 +508,7 @@ input {
   border-color: #b8c5ab;
 }
 .filter-row {
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -515,6 +516,7 @@ input {
   gap: 10px;
 }
 .category-list {
+  flex-wrap: wrap;
   display: flex;
   gap: 7px;
 }

@@ -1,7 +1,10 @@
 "use client";
 
 import { useCallback, useMemo, useState } from "react";
-import { SavedCommunityRecipes } from "./community-interactions";
+import { useSavedCommunity } from "@/features/community/use-saved-community";
+import { toRecipe } from "@/features/my-recipes/domain";
+import { useRouter } from "next/navigation";
+import Image from "next/image";
 import Link from "next/link";
 import { useAccount } from "./account-provider";
 import { isSavedIds } from "@/features/account/domain";
@@ -56,7 +59,11 @@ const categories: (RecipeCategory | "전체")[] = [
   "전체",
   "한식",
   "양식",
+  "일식",
+  "중식",
+  "동남아",
   "간단요리",
+  "기타",
 ];
 const emptySaved: string[] = [];
 
@@ -125,9 +132,29 @@ function RecipeAppContent({ recipes, ingredients }: RecipeAppProps) {
     storageError: guest && localSaved.storageError,
   };
 
+  const router = useRouter();
+  const community = useSavedCommunity(
+    account.status === "authenticated" ? account.data?.user.id : undefined,
+  );
+  const [communityBusy, setCommunityBusy] = useState(false);
+  const publicMap = new Map(community.rows.map((row) => [row.id, row]));
+  const publicRecipes = community.rows.map((row) => ({
+    ...toRecipe({
+      ...row,
+      user_id: "",
+      revision: 0,
+      photo_path: null,
+      created_at: row.published_at,
+    }),
+    id: row.id,
+  }));
+  const totalSaved = saved.value.length + community.rows.length;
   const source =
     view === "saved"
-      ? recipes.filter((recipe) => saved.value.includes(recipe.id))
+      ? [
+          ...recipes.filter((recipe) => saved.value.includes(recipe.id)),
+          ...publicRecipes,
+        ]
       : recipes;
   const filtered = filterRecipes(source, query, category, dictionary);
   const visible = recommended
@@ -142,6 +169,29 @@ function RecipeAppContent({ recipes, ingredients }: RecipeAppProps) {
   }
 
   async function toggleSave(recipe: Recipe) {
+    if (publicMap.has(recipe.id)) {
+      setCommunityBusy(true);
+      try {
+        const r = await fetch("/api/community/interactions", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            id: recipe.id,
+            action: "unsave",
+            owner: account.data?.user.id,
+          }),
+        });
+        if (!r.ok) throw Error();
+        window.dispatchEvent(new Event("hankki:saved-changed"));
+        community.refresh();
+        setNotice(`${recipe.title} 저장을 해제했어요.`);
+      } catch {
+        setNotice("저장을 해제하지 못했어요. 다시 시도해 주세요.");
+      } finally {
+        setCommunityBusy(false);
+      }
+      return;
+    }
     const exists = saved.value.includes(recipe.id);
     if (guest)
       localSaved.update(
@@ -218,8 +268,8 @@ function RecipeAppContent({ recipes, ingredients }: RecipeAppProps) {
             >
               <Icon size={19} />
               <span>{name}</span>
-              {id === "saved" && saved.value.length > 0 && (
-                <span className="nav-count">{saved.value.length}</span>
+              {id === "saved" && totalSaved > 0 && (
+                <span className="nav-count">{totalSaved}</span>
               )}
             </button>
           ))}
@@ -291,7 +341,7 @@ function RecipeAppContent({ recipes, ingredients }: RecipeAppProps) {
             브라우저에 저장할 수 없어 이번 방문에서만 변경 내용이 유지돼요.
           </p>
         )}
-        {view === "saved" && <SavedCommunityRecipes />}
+
         {view === "home" && (
           <>
             <section className="greeting">
@@ -567,6 +617,15 @@ function RecipeAppContent({ recipes, ingredients }: RecipeAppProps) {
                 추천입니다.
               </p>
             )}
+            {view === "saved" && community.loading && (
+              <p role="status">공개 저장 목록을 확인하고 있어요…</p>
+            )}
+            {view === "saved" && community.error && (
+              <p role="alert">
+                {community.error}{" "}
+                <button onClick={community.refresh}>다시 시도</button>
+              </p>
+            )}
             {visible.length > 0 ? (
               <div className="recipe-grid">
                 {visible.map((recipe) => (
@@ -574,10 +633,23 @@ function RecipeAppContent({ recipes, ingredients }: RecipeAppProps) {
                     key={recipe.id}
                     recipe={recipe}
                     dictionary={dictionary}
-                    saved={saved.value.includes(recipe.id)}
-                    ready={saved.ready}
+                    saved={
+                      saved.value.includes(recipe.id) ||
+                      publicMap.has(recipe.id)
+                    }
+                    publicRecipe={publicMap.has(recipe.id)}
+                    photo={
+                      publicMap.get(recipe.id)?.public_photo_path
+                        ? `/api/community/photo?id=${recipe.id}`
+                        : undefined
+                    }
+                    ready={saved.ready && !communityBusy}
                     onSave={() => toggleSave(recipe)}
-                    onOpen={() => setSelected(recipe)}
+                    onOpen={() =>
+                      publicMap.has(recipe.id)
+                        ? router.push(`/recipes/community/${recipe.id}`)
+                        : setSelected(recipe)
+                    }
                     matchedCount={
                       recommended
                         ? matchIngredients(recipe, pantry.value, dictionary)
@@ -587,7 +659,8 @@ function RecipeAppContent({ recipes, ingredients }: RecipeAppProps) {
                   />
                 ))}
               </div>
-            ) : (
+            ) : view === "saved" &&
+              (community.loading || community.error) ? null : (
               <div className="empty-state">
                 <Bookmark size={34} strokeWidth={1.3} />
                 <h3>
@@ -636,7 +709,7 @@ function RecipeAppContent({ recipes, ingredients }: RecipeAppProps) {
           dictionary={dictionary}
           pantry={pantry.value}
           saved={saved.value.includes(selected.id)}
-          ready={saved.ready}
+          ready={saved.ready && !communityBusy}
           onSave={() => toggleSave(selected)}
           onClose={() => setSelected(null)}
         />
@@ -653,6 +726,8 @@ function RecipeCard({
   onOpen,
   matchedCount,
   dictionary,
+  publicRecipe,
+  photo,
 }: {
   recipe: Recipe;
   saved: boolean;
@@ -660,6 +735,8 @@ function RecipeCard({
   onSave: () => void;
   onOpen: () => void;
   matchedCount?: number;
+  publicRecipe?: boolean;
+  photo?: string;
   dictionary: IngredientDictionary;
 }) {
   const ingredientNames = canonicalizeIngredientNames(
@@ -674,7 +751,18 @@ function RecipeCard({
           onClick={onOpen}
           aria-label={`${recipe.title} 레시피 보기`}
         >
-          <DishIllustration kind={recipe.illustration} />
+          {photo ? (
+            <Image
+              unoptimized
+              src={photo}
+              width={480}
+              height={280}
+              alt={`${recipe.title} 대표 사진`}
+              style={{ width: "100%", height: "100%", objectFit: "cover" }}
+            />
+          ) : (
+            <DishIllustration kind={recipe.illustration} />
+          )}
         </button>
         <span className="time-badge" title={formatRecipeTime(recipe)}>
           <Clock3 size={12} />
@@ -692,6 +780,9 @@ function RecipeCard({
       </div>
       <div className="card-body">
         <span className="recipe-category">
+          {publicRecipe && (
+            <small className="public-recipe-badge">공개 레시피 · </small>
+          )}
           {recipe.category} <span>·</span> {recipe.difficulty}
         </span>
         <h3>
