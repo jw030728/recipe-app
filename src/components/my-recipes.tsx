@@ -8,6 +8,7 @@ import { IngredientAutocomplete } from "./ingredient-autocomplete";
 import { createIngredientDictionary } from "@/features/ingredients/dictionary";
 import { localIngredients } from "@/features/ingredients/data/local-ingredients";
 import {
+  quantity,
   newDraft,
   newIngredient,
   newStep,
@@ -18,6 +19,22 @@ import {
   type PrivateRecipe,
   type RecipeDraft,
 } from "@/features/my-recipes/domain";
+import {
+  editorErrors,
+  errorStep,
+  type EditorErrors,
+} from "@/features/my-recipes/editor-validation";
+import {
+  BookOpen,
+  Carrot,
+  CookingPot,
+  CheckCircle2,
+  ArrowLeft,
+  ArrowRight,
+  ImagePlus,
+} from "lucide-react";
+import { formatIngredientQuantity } from "@/features/recipes/measurement";
+import type { IngredientUnit } from "@/features/recipes/types";
 import { heatLabels } from "@/features/recipes/presentation";
 import "./my-recipes.css";
 const dictionary = createIngredientDictionary(localIngredients);
@@ -79,6 +96,57 @@ function Workspace({
     [busy, setBusy] = useState(false),
     [dirty, setDirty] = useState(false),
     [deleting, setDeleting] = useState<PrivateRecipe | null>(null);
+  const [stage, setStage] = useState(0);
+  const [errors, setErrors] = useState<EditorErrors>({});
+  const [pendingPhoto, setPendingPhoto] = useState<File | null | undefined>(
+    undefined,
+  );
+  const [photoPreview, setPhotoPreview] = useState("");
+  const stageHeading = useRef<HTMLHeadingElement>(null);
+  const stages = ["기본 정보", "재료 입력", "조리 과정", "최종 확인"];
+  useEffect(
+    () => () => {
+      if (photoPreview) URL.revokeObjectURL(photoPreview);
+    },
+    [photoPreview],
+  );
+  function startEditor(value: NonNullable<typeof edit>) {
+    setStage(0);
+    setErrors({});
+    setPendingPhoto(undefined);
+    setPhotoPreview("");
+    setEdit(value);
+    setDirty(false);
+    setMessage("");
+  }
+  function go(next: number) {
+    if (!edit) return;
+    if (next > stage) {
+      const found = editorErrors(edit.draft);
+      const relevant = Object.fromEntries(
+        Object.entries(found).filter(([key]) => errorStep(key) < next),
+      );
+      setErrors(relevant);
+      if (Object.keys(relevant).length) {
+        setStage(errorStep(Object.keys(relevant)[0]));
+        requestAnimationFrame(() =>
+          document
+            .querySelector<HTMLElement>('.recipe-wizard [aria-invalid="true"]')
+            ?.focus(),
+        );
+        return;
+      }
+    }
+    setStage(next);
+    setErrors({});
+    requestAnimationFrame(() => stageHeading.current?.focus());
+  }
+  const errorFor = (key: string) =>
+    errors[key] ? (
+      <span className="editor-error" id={`error-${key}`}>
+        {errors[key]}
+      </span>
+    ) : null;
   useEffect(() => {
     const controller = new AbortController();
     fetch("/api/my-recipes", { cache: "no-store", signal: controller.signal })
@@ -133,10 +201,21 @@ function Workspace({
   }
   async function save() {
     if (!edit || busy) return;
+    const found = editorErrors(edit.draft);
+    setErrors(found);
+    if (Object.keys(found).length) {
+      setStage(errorStep(Object.keys(found)[0]));
+      requestAnimationFrame(() =>
+        document
+          .querySelector<HTMLElement>('.recipe-wizard [aria-invalid="true"]')
+          ?.focus(),
+      );
+      return;
+    }
     setMessage("");
+    setBusy(true);
     try {
       const document = validateDraft(edit.draft);
-      setBusy(true);
       const data = await write({
         action: "save",
         id: edit.id,
@@ -144,45 +223,55 @@ function Workspace({
         document,
         expectedUserId: owner,
       });
-      replace(data.recipe);
+      let row: PrivateRecipe = data.recipe;
+      replace(row);
       setEdit({
         ...edit,
-        revision: data.recipe.revision,
-        draft: data.recipe.document,
+        revision: row.revision,
+        draft: row.document,
+        photo_path: row.photo_path,
       });
-      setDirty(false);
-      setMessage("레시피를 저장했어요. 사진도 추가할 수 있어요.");
+      setDirty(pendingPhoto !== undefined);
+      if (pendingPhoto !== undefined) {
+        try {
+          const form = new FormData();
+          form.set("owner", owner);
+          form.set("id", row.id);
+          form.set("revision", String(row.revision));
+          if (pendingPhoto) form.set("photo", pendingPhoto);
+          else form.set("remove", "true");
+          const r = await fetch("/api/my-recipes/photo", {
+            method: "POST",
+            body: form,
+          });
+          const result = await r.json();
+          if (!r.ok) throw Error(result.message);
+          row = result.recipe;
+          replace(row);
+          setEdit({
+            ...edit,
+            revision: row.revision,
+            draft: row.document,
+            photo_path: row.photo_path,
+          });
+          setDirty(false);
+          setPendingPhoto(undefined);
+          setPhotoPreview("");
+          setMessage(
+            result.warning || "레시피를 저장했어요. 사진도 반영했어요.",
+          );
+        } catch (e) {
+          setDirty(true);
+          setMessage(
+            `레시피 본문은 저장했어요. 사진은 반영하지 못했어요: ${(e as Error).message} 선택한 사진은 유지되니 다시 저장해 주세요.`,
+          );
+          return;
+        }
+      } else setMessage("레시피를 저장했어요.");
     } catch (e) {
-      setMessage((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
-  async function photo(file?: File) {
-    if (!edit || edit.revision === null || busy) return;
-    setBusy(true);
-    try {
-      const form = new FormData();
-      form.set("owner", owner);
-      form.set("id", edit.id);
-      form.set("revision", String(edit.revision));
-      if (file) form.set("photo", file);
-      else form.set("remove", "true");
-      const r = await fetch("/api/my-recipes/photo", {
-        method: "POST",
-        body: form,
-      });
-      const data = await r.json();
-      if (!r.ok) throw Error(data.message);
-      replace(data.recipe);
-      setEdit({
-        ...edit,
-        revision: data.recipe.revision,
-        photo_path: data.recipe.photo_path,
-      });
-      setMessage(data.warning || "사진을 변경했어요.");
-    } catch (e) {
-      setMessage((e as Error).message);
+      setMessage(
+        `저장하지 못했어요: ${(e as Error).message} 입력 내용은 유지돼요. 연결을 확인하고 다시 저장해 주세요.`,
+      );
     } finally {
       setBusy(false);
     }
@@ -217,27 +306,74 @@ function Workspace({
             ← 목록으로
           </button>
           <h2>{edit.revision === null ? "새 레시피" : "레시피 수정"}</h2>
+          <nav className="wizard-progress" aria-label="레시피 작성 단계">
+            <ol>
+              {stages.map((label, index) => {
+                const Icon = [BookOpen, Carrot, CookingPot, CheckCircle2][
+                  index
+                ];
+                return (
+                  <li key={label}>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      aria-current={stage === index ? "step" : undefined}
+                      onClick={() => go(index)}
+                    >
+                      <Icon size={18} aria-hidden="true" />
+                      <span>
+                        {index + 1}. {label}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>
+          </nav>
+          <h2 tabIndex={-1} ref={stageHeading} className="wizard-heading">
+            {stage + 1}단계 · {stages[stage]}
+          </h2>
+          <p className="editor-hint">
+            * 필수 항목만 입력해도 레시피를 저장할 수 있어요. 선택 항목은 나중에
+            채워도 괜찮아요.
+          </p>
+          {Object.keys(errors).length > 0 && (
+            <p role="alert" className="editor-error-summary">
+              필수 항목과 입력 형식을 확인해 주세요. 표시된 입력칸을 수정하면
+              다음 단계로 갈 수 있어요.
+            </p>
+          )}
           <form
+            className="recipe-wizard"
+            noValidate
             onSubmit={(e) => {
               e.preventDefault();
-              void save();
+              if (stage === 3) void save();
+              else go(stage + 1);
             }}
           >
-            <fieldset disabled={busy}>
+            <fieldset
+              hidden={stage !== 0}
+              disabled={busy || stage !== 0}
+              className="wizard-section"
+            >
               <legend>기본 정보 · * 필수</legend>
               <label>
                 레시피 이름 *
                 <input
                   required
                   maxLength={100}
+                  aria-invalid={!!errors.title}
+                  aria-describedby={errors.title ? "error-title" : undefined}
                   value={edit.draft.title}
                   onChange={(e) =>
                     change({ ...edit.draft, title: e.target.value })
                   }
                 />
               </label>
+              {errorFor("title")}
               <label>
-                요리 소개
+                요리 소개 (선택)
                 <textarea
                   maxLength={2000}
                   value={edit.draft.description}
@@ -291,12 +427,17 @@ function Workspace({
                   type="number"
                   min={1}
                   max={1440}
+                  aria-invalid={!!errors.minutes}
+                  aria-describedby={
+                    errors.minutes ? "error-minutes" : undefined
+                  }
                   value={edit.draft.minutes}
                   onChange={(e) =>
                     change({ ...edit.draft, minutes: e.target.value })
                   }
                 />
               </label>
+              {errorFor("minutes")}
               <label>
                 난이도 *
                 <select
@@ -310,9 +451,91 @@ function Workspace({
                   ))}
                 </select>
               </label>
+              <section className="editor-photo" aria-label="대표 이미지 등록">
+                <h3>
+                  <ImagePlus size={20} aria-hidden="true" />
+                  대표 사진 (선택)
+                </h3>
+                <p>
+                  JPEG·PNG·WebP 1장, 최대 3MB. 최종 저장할 때 레시피와 함께
+                  반영해요.
+                </p>
+                {(pendingPhoto
+                  ? photoPreview
+                  : pendingPhoto === undefined && edit.photo_path
+                    ? `/api/my-recipes/photo?id=${edit.id}&v=${edit.revision}`
+                    : "") && (
+                  <Image
+                    unoptimized
+                    width={640}
+                    height={480}
+                    className="my-photo"
+                    alt="대표 사진"
+                    src={
+                      pendingPhoto
+                        ? photoPreview
+                        : `/api/my-recipes/photo?id=${edit.id}&v=${edit.revision}`
+                    }
+                  />
+                )}
+                <label>
+                  사진 선택
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    disabled={busy}
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) {
+                        if (
+                          !["image/jpeg", "image/png", "image/webp"].includes(
+                            file.type,
+                          ) ||
+                          file.size === 0 ||
+                          file.size > 3145728
+                        ) {
+                          setMessage(
+                            "JPEG·PNG·WebP 사진을 최대 3MB까지 선택해 주세요.",
+                          );
+                        } else {
+                          setPhotoPreview(URL.createObjectURL(file));
+                          setPendingPhoto(file);
+                          setDirty(true);
+                          setMessage(
+                            "사진을 선택했어요. 최종 저장 시 반영돼요.",
+                          );
+                        }
+                      }
+                      e.target.value = "";
+                    }}
+                  />
+                </label>
+                <button
+                  type="button"
+                  disabled={busy || (!pendingPhoto && !edit.photo_path)}
+                  onClick={() => {
+                    setPendingPhoto(null);
+                    setPhotoPreview("");
+                    setDirty(true);
+                  }}
+                >
+                  사진 삭제
+                </button>
+                {pendingPhoto !== undefined && (
+                  <p role="status">
+                    {pendingPhoto
+                      ? `${pendingPhoto.name} · 저장 대기 중`
+                      : "사진 삭제 · 저장 대기 중"}
+                  </p>
+                )}
+              </section>
             </fieldset>
-            <fieldset disabled={busy}>
-              <legend>재료 · 이름·수량·단위 필수</legend>
+            <fieldset
+              hidden={stage !== 1}
+              disabled={busy || stage !== 1}
+              className="wizard-section"
+            >
+              <legend>재료 · 이름·수량 필수</legend>
               <p id="ingredient-hint">
                 수량 예: 0.5, 1~2, 약간, 적당량, 취향껏. 컵은 원문 용량을
                 선택하세요.
@@ -335,18 +558,27 @@ function Workspace({
                       inputId={`recipe-ingredient-${index}`}
                       value={item.name}
                       dictionary={dictionary}
-                      error={false}
+                      errorMessageId={`error-ingredient-${index}-name`}
+                      error={!!errors[`ingredient-${index}-name`]}
                       onChange={(name) => update({ name })}
                     />
+                    {errorFor(`ingredient-${index}-name`)}
                     <label>
                       수량 *
                       <input
                         required
                         maxLength={50}
+                        aria-invalid={!!errors[`ingredient-${index}-quantity`]}
+                        aria-describedby={
+                          errors[`ingredient-${index}-quantity`]
+                            ? `error-ingredient-${index}-quantity`
+                            : undefined
+                        }
                         value={item.quantity}
                         onChange={(e) => update({ quantity: e.target.value })}
                       />
                     </label>
+                    {errorFor(`ingredient-${index}-quantity`)}
                     <label>
                       단위
                       <select
@@ -374,24 +606,32 @@ function Workspace({
                         </select>
                       </label>
                     )}
-                    <label>
-                      손질 방법 (선택)
-                      <input
-                        maxLength={500}
-                        value={item.preparation}
-                        onChange={(e) =>
-                          update({ preparation: e.target.value })
-                        }
-                      />
-                    </label>
-                    <label>
-                      <input
-                        type="checkbox"
-                        checked={item.optional}
-                        onChange={(e) => update({ optional: e.target.checked })}
-                      />{" "}
-                      선택 재료
-                    </label>
+                    <details
+                      className="editor-options"
+                      open={!!item.preparation || item.optional}
+                    >
+                      <summary>손질 방법·선택 재료 (선택)</summary>
+                      <label>
+                        손질 방법 (선택)
+                        <input
+                          maxLength={500}
+                          value={item.preparation}
+                          onChange={(e) =>
+                            update({ preparation: e.target.value })
+                          }
+                        />
+                      </label>
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={item.optional}
+                          onChange={(e) =>
+                            update({ optional: e.target.checked })
+                          }
+                        />{" "}
+                        선택 재료
+                      </label>
+                    </details>
                     <div className="my-actions">
                       <button
                         type="button"
@@ -452,7 +692,11 @@ function Workspace({
                 재료 추가
               </button>
             </fieldset>
-            <fieldset disabled={busy}>
+            <fieldset
+              hidden={stage !== 2}
+              disabled={busy || stage !== 2}
+              className="wizard-section"
+            >
               <legend>조리 과정 · 단계별 설명 필수</legend>
               {edit.draft.steps.map((step, index) => {
                 const update = (patch: Partial<typeof step>) =>
@@ -470,53 +714,79 @@ function Workspace({
                       <textarea
                         required
                         maxLength={4000}
+                        aria-invalid={!!errors[`step-${index}-description`]}
+                        aria-describedby={
+                          errors[`step-${index}-description`]
+                            ? `error-step-${index}-description`
+                            : undefined
+                        }
                         value={step.description}
                         onChange={(e) =>
                           update({ description: e.target.value })
                         }
                       />
                     </label>
-                    <label>
-                      단계 시간 (분, 선택)
-                      <input
-                        type="number"
-                        min={1}
-                        max={1440}
-                        value={step.minutes}
-                        onChange={(e) => update({ minutes: e.target.value })}
-                      />
-                    </label>
-                    <label>
-                      불 세기 (선택)
-                      <select
-                        value={step.heat}
-                        onChange={(e) =>
-                          update({ heat: e.target.value as typeof step.heat })
-                        }
-                      >
-                        {heats.map((x) => (
-                          <option key={x} value={x}>
-                            {heatLabels[x]}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <label>
-                      완료 기준 (선택)
-                      <textarea
-                        maxLength={500}
-                        value={step.doneness}
-                        onChange={(e) => update({ doneness: e.target.value })}
-                      />
-                    </label>
-                    <label>
-                      주의사항 (선택)
-                      <textarea
-                        maxLength={500}
-                        value={step.caution}
-                        onChange={(e) => update({ caution: e.target.value })}
-                      />
-                    </label>
+                    {errorFor(`step-${index}-description`)}
+                    <details
+                      className="editor-options"
+                      open={
+                        !!step.minutes ||
+                        step.heat !== "unspecified" ||
+                        !!step.doneness ||
+                        !!step.caution ||
+                        !!errors[`step-${index}-minutes`]
+                      }
+                    >
+                      <summary>시간·불 세기·완료 기준·주의사항 (선택)</summary>
+                      <label>
+                        단계 시간 (분, 선택)
+                        <input
+                          type="number"
+                          min={1}
+                          max={1440}
+                          aria-invalid={!!errors[`step-${index}-minutes`]}
+                          aria-describedby={
+                            errors[`step-${index}-minutes`]
+                              ? `error-step-${index}-minutes`
+                              : undefined
+                          }
+                          value={step.minutes}
+                          onChange={(e) => update({ minutes: e.target.value })}
+                        />
+                      </label>
+                      {errorFor(`step-${index}-minutes`)}
+                      <label>
+                        불 세기 (선택)
+                        <select
+                          value={step.heat}
+                          onChange={(e) =>
+                            update({ heat: e.target.value as typeof step.heat })
+                          }
+                        >
+                          {heats.map((x) => (
+                            <option key={x} value={x}>
+                              {heatLabels[x]}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label>
+                        완료 기준 (선택)
+                        <textarea
+                          maxLength={500}
+                          value={step.doneness}
+                          onChange={(e) => update({ doneness: e.target.value })}
+                        />
+                      </label>
+                      <label>
+                        주의사항 (선택)
+                        <textarea
+                          maxLength={500}
+                          value={step.caution}
+                          onChange={(e) => update({ caution: e.target.value })}
+                        />
+                      </label>
+                    </details>
                     <div className="my-actions">
                       <button
                         type="button"
@@ -573,54 +843,119 @@ function Workspace({
                 단계 추가
               </button>
             </fieldset>
-            <button type="submit" disabled={busy}>
-              {busy ? "저장 중…" : "비공개 저장"}
-            </button>
-          </form>
-          <section>
-            <h2>대표 사진 (선택)</h2>
-            <p>
-              레시피를 먼저 저장한 후 JPEG·PNG·WebP 사진 1장(최대 3MB)을
-              추가하세요.
-            </p>
-            {edit.photo_path && (
-              <Image
-                unoptimized
-                width={640}
-                height={480}
-                className="my-photo"
-                alt="대표 사진"
-                src={`/api/my-recipes/photo?id=${edit.id}&v=${edit.revision}`}
-              />
+            {stage === 3 && (
+              <section
+                className="editor-review"
+                aria-label="레시피 최종 미리보기"
+              >
+                <h3>{edit.draft.title}</h3>
+                {(pendingPhoto
+                  ? photoPreview
+                  : pendingPhoto === undefined && edit.photo_path
+                    ? `/api/my-recipes/photo?id=${edit.id}&v=${edit.revision}`
+                    : "") && (
+                  <Image
+                    unoptimized
+                    width={640}
+                    height={480}
+                    className="my-photo"
+                    alt="최종 대표 사진"
+                    src={
+                      pendingPhoto
+                        ? photoPreview
+                        : `/api/my-recipes/photo?id=${edit.id}&v=${edit.revision}`
+                    }
+                  />
+                )}
+                <p>{edit.draft.description || "요리 소개 없음"}</p>
+                <p>
+                  {edit.draft.category} · {edit.draft.difficulty} · 기준{" "}
+                  {edit.draft.base_servings}인분 ·{" "}
+                  {edit.draft.minutes
+                    ? `${edit.draft.minutes}분`
+                    : "시간 미입력"}
+                </p>
+                {pendingPhoto ? (
+                  <p>대표 사진: {pendingPhoto.name}</p>
+                ) : (
+                  <p>
+                    {pendingPhoto === null
+                      ? "대표 사진 삭제 예정"
+                      : edit.photo_path
+                        ? "대표 사진 등록됨"
+                        : "대표 사진 없음"}
+                  </p>
+                )}
+                <h3>재료 {edit.draft.ingredients.length}개</h3>
+                <ul>
+                  {edit.draft.ingredients.map((i, n) => (
+                    <li key={n}>
+                      {i.name} ·{" "}
+                      {formatIngredientQuantity(
+                        quantity(i.quantity.trim()),
+                        i.unit as IngredientUnit,
+                        i.unit === "컵" && i.cupMl
+                          ? { cupMilliliters: Number(i.cupMl) }
+                          : undefined,
+                      )}
+                      {i.optional ? " · 선택 재료" : ""}
+                      {i.preparation ? ` · ${i.preparation}` : ""}
+                    </li>
+                  ))}
+                </ul>
+                <h3>조리 과정</h3>
+                <ol>
+                  {edit.draft.steps.map((s, n) => (
+                    <li key={n}>
+                      <p>{s.description}</p>
+                      <p>
+                        {s.minutes ? `${s.minutes}분 · ` : ""}
+                        {heatLabels[s.heat]}
+                      </p>
+                      {s.doneness && <p>완료 기준: {s.doneness}</p>}
+                      {s.caution && <p>주의: {s.caution}</p>}
+                    </li>
+                  ))}
+                </ol>
+                <p>
+                  {rows.find((r) => r.id === edit.id)?.visibility === "public"
+                    ? "기존 공개 상태가 유지돼요. 수정한 내용도 공개돼요."
+                    : "레시피는 비공개로 저장돼요. 저장 후 목록에서 직접 공개할 수 있어요."}
+                </p>
+              </section>
             )}
-            <label>
-              사진 선택
-              <input
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                disabled={busy || edit.revision === null || dirty}
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (file) void photo(file);
-                  e.target.value = "";
-                }}
-              />
-            </label>
-            <button
-              type="button"
-              disabled={!edit.photo_path || busy || dirty}
-              onClick={() => void photo()}
-            >
-              사진 삭제
-            </button>
-            {dirty && <p>내용을 저장한 후 사진을 변경할 수 있어요.</p>}
-          </section>
+            <div className="wizard-footer">
+              <button
+                type="button"
+                disabled={busy || stage === 0}
+                onClick={() => go(stage - 1)}
+              >
+                <ArrowLeft size={18} aria-hidden="true" /> 이전
+              </button>
+              <button className="wizard-primary" type="submit" disabled={busy}>
+                {busy ? (
+                  "저장 중…"
+                ) : stage === 3 ? (
+                  rows.find((r) => r.id === edit.id)?.visibility ===
+                  "public" ? (
+                    "변경사항 저장"
+                  ) : (
+                    "비공개 저장"
+                  )
+                ) : (
+                  <>
+                    다음 <ArrowRight size={18} aria-hidden="true" />
+                  </>
+                )}
+              </button>
+            </div>
+          </form>
         </>
       ) : (
         <>
           <button
             onClick={() => {
-              setEdit({
+              startEditor({
                 id: crypto.randomUUID(),
                 revision: null,
                 draft: newDraft(),
@@ -718,7 +1053,7 @@ function Workspace({
                       <button onClick={() => setDetail(row)}>상세 보기</button>
                       <button
                         onClick={() => {
-                          setEdit({
+                          startEditor({
                             id: row.id,
                             revision: row.revision,
                             draft: structuredClone(row.document),
