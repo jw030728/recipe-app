@@ -94,6 +94,32 @@ function InteractionPanel({
       <h3>함께 요리해요</h3>
       {state ? (
         <>
+          {!state.ownRecipe && (
+            <div className="public-save-callout">
+              <p>마음에 드는 요리를 내 저장 목록에 모아보세요.</p>
+              <button
+                className="public-save-button"
+                disabled={busy}
+                aria-pressed={state.saved}
+                onClick={() =>
+                  owner === "guest"
+                    ? setMessage("로그인하면 내 레시피에 저장할 수 있어요.")
+                    : void write(state.saved ? "unsave" : "save")
+                }
+              >
+                {state.saved ? "✓ 저장됨 · 저장 해제" : "＋ 내 레시피에 저장"}
+              </button>
+              {owner === "guest" && message.includes("로그인하면") && (
+                <p role="status">
+                  로그인하면 내 레시피에 저장할 수 있어요.{" "}
+                  <Link href="/auth">로그인하기</Link>
+                </p>
+              )}
+              {state.saved && (
+                <p>메인페이지의 ‘저장한 레시피’에서 다시 볼 수 있어요.</p>
+              )}
+            </div>
+          )}
           <p>좋아요 {state.likes}개</p>
           <div className="reaction-actions">
             {owner === "guest" ? (
@@ -107,15 +133,6 @@ function InteractionPanel({
                 >
                   {state.liked ? "좋아요 취소" : "좋아요"}
                 </button>
-                {!state.ownRecipe && (
-                  <button
-                    disabled={busy}
-                    aria-pressed={state.saved}
-                    onClick={() => void write(state.saved ? "unsave" : "save")}
-                  >
-                    {state.saved ? "저장 해제" : "공개 레시피 저장"}
-                  </button>
-                )}
               </>
             )}
           </div>
