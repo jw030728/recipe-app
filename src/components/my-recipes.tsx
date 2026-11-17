@@ -295,7 +295,7 @@ function Workspace({
   };
   return (
     <>
-      {message && (
+      {message && !edit && (
         <p role="status" className="my-notice">
           {message}
         </p>
@@ -923,6 +923,11 @@ function Workspace({
                     : "레시피는 비공개로 저장돼요. 저장 후 목록에서 직접 공개할 수 있어요."}
                 </p>
               </section>
+            )}
+            {message && (
+              <p role="status" className="my-notice">
+                {message}
+              </p>
             )}
             <div className="wizard-footer">
               <button
