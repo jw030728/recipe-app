@@ -1,4 +1,5 @@
 "use client";
+import { CookingAssistant } from "./cooking-assistant";
 import { CommunityInteractions } from "./community-interactions";
 import { ShareRecipeLink } from "./share-recipe-link";
 
@@ -167,6 +168,11 @@ function RecipeDialogContent({
           </span>
           <h2 id="detail-title">{recipe.title}</h2>
           <p>{recipe.description}</p>
+          <CookingAssistant
+            recipeId={recipe.id}
+            title={recipe.title}
+            servings={selectedServings}
+          />
           {authorName && <p>작성자 · {authorName}</p>}
           {shareId && (
             <div className="community-share">
