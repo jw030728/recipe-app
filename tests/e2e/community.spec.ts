@@ -366,10 +366,10 @@ test("좋아요·댓글·저장과 익명 읽기 및 비공개 차단", async ({
       dialog.getByRole("button", { name: "좋아요 취소" }),
     ).toBeVisible();
     await dialog
-      .getByRole("button", { name: "공개 레시피 저장", exact: true })
+      .getByRole("button", { name: "＋ 내 레시피에 저장", exact: true })
       .click();
     await expect(
-      dialog.getByRole("button", { name: "저장 해제", exact: true }),
+      dialog.getByRole("button", { name: "✓ 저장됨 · 저장 해제", exact: true }),
     ).toBeVisible();
     await dialog.getByLabel("댓글 내용").fill("<script>alert('test')</script>");
     await dialog
@@ -391,6 +391,12 @@ test("좋아요·댓글·저장과 익명 읽기 및 비공개 차단", async ({
     try {
       const guest = await anon.newPage();
       await guest.goto(`/recipes/community/${row.id}`);
+      await guest
+        .getByRole("button", { name: "＋ 내 레시피에 저장", exact: true })
+        .click();
+      await expect(
+        guest.getByRole("link", { name: "로그인하기", exact: true }),
+      ).toBeVisible();
       await expect(
         guest.getByText("좋아요 1개", { exact: true }),
       ).toBeVisible();
@@ -408,12 +414,14 @@ test("좋아요·댓글·저장과 익명 읽기 및 비공개 차단", async ({
     await expect(bpage.getByText("아직 댓글이 없어요.")).toBeVisible();
     await bpage.getByRole("button", { name: "좋아요 취소" }).click();
     await expect(bpage.getByText("좋아요 0개", { exact: true })).toBeVisible();
-    await bpage.getByRole("button", { name: "저장 해제", exact: true }).click();
+    await bpage
+      .getByRole("button", { name: "✓ 저장됨 · 저장 해제", exact: true })
+      .click();
     await expect(
-      bpage.getByRole("button", { name: "공개 레시피 저장", exact: true }),
+      bpage.getByRole("button", { name: "＋ 내 레시피에 저장", exact: true }),
     ).toBeVisible();
     await bpage
-      .getByRole("button", { name: "공개 레시피 저장", exact: true })
+      .getByRole("button", { name: "＋ 내 레시피에 저장", exact: true })
       .click();
     row = await visibility(page, a, row, "private");
     expect(

@@ -2010,3 +2010,27 @@ input {
   flex-wrap: wrap;
   gap: 10px;
 }
+
+.public-save-callout {
+  padding: 16px;
+  margin-bottom: 20px;
+  background: #edf0e6;
+  border-radius: 12px;
+}
+.community-reactions .public-save-button {
+  display: block;
+  width: 100%;
+  min-height: 50px;
+  background: var(--green);
+  color: #fffefa;
+  font-weight: 650;
+  font-size: 16px;
+}
+.public-save-button:focus-visible {
+  outline: 3px solid var(--orange);
+  outline-offset: 3px;
+}
+.public-save-callout p {
+  font-size: 13px;
+  line-height: 1.7;
+}
