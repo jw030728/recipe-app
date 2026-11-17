@@ -6,7 +6,17 @@ import { localIngredients } from "../../src/features/ingredients/data/local-ingr
 import { createIngredientDictionary } from "../../src/features/ingredients/dictionary.ts";
 const dictionary = createIngredientDictionary(localIngredients);
 const port = 54329;
-let users, records, tokens, imports, controls, recipes, photos, media;
+let users,
+  records,
+  tokens,
+  imports,
+  controls,
+  recipes,
+  photos,
+  media,
+  likes,
+  saves,
+  comments;
 function reset() {
   users = new Map([
     [
@@ -38,6 +48,9 @@ function reset() {
     ],
   ]);
   recipes = new Map();
+  likes = new Set();
+  saves = new Set();
+  comments = [];
   media = new Map();
   photos = new Map();
   records = new Map();
@@ -234,7 +247,63 @@ const server = http.createServer(async (req, res) => {
     }
     return send(403, {});
   }
-  if (url.pathname === "/rest/v1/rpc/browse_public_recipes") {
+  if (url.pathname === "/rest/v1/rpc/community_write") {
+    const r = recipes.get(body.p_id);
+    if (!current || r?.visibility !== "public") return send(403, {});
+    const key = current.id + ":" + r.id;
+    if (body.p_action === "like") likes.add(key);
+    if (body.p_action === "unlike") likes.delete(key);
+    if (body.p_action === "save") {
+      if (r.user_id === current.id) return send(400, {});
+      saves.add(key);
+    }
+    if (body.p_action === "unsave") saves.delete(key);
+    if (body.p_action === "comment")
+      comments.push({
+        id: randomUUID(),
+        recipe: r.id,
+        user: current.id,
+        body: body.p_body.trim(),
+        createdAt: new Date().toISOString(),
+      });
+    if (body.p_action === "delete-comment")
+      comments = comments.filter(
+        (c) =>
+          !(
+            c.id === body.p_comment &&
+            c.user === current.id &&
+            c.recipe === r.id
+          ),
+      );
+    return send(200, null);
+  }
+  if (url.pathname === "/rest/v1/rpc/community_state") {
+    const r = recipes.get(body.p_id);
+    if (r?.visibility !== "public") return send(200, null);
+    const key = current?.id + ":" + r.id;
+    return send(200, {
+      likes: [...likes].filter((k) => k.endsWith(":" + r.id)).length,
+      liked: likes.has(key),
+      saved: saves.has(key),
+      ownRecipe: r.user_id === current?.id,
+      comments: comments
+        .filter((c) => c.recipe === r.id)
+        .slice(body.p_offset || 0, (body.p_offset || 0) + 20)
+        .map((c) => ({
+          id: c.id,
+          body: c.body,
+          createdAt: c.createdAt,
+          author: records.get(c.user)?.profile?.display_name || "한끼 요리사",
+          mine: c.user === current?.id,
+        })),
+    });
+  }
+  if (
+    [
+      "/rest/v1/rpc/browse_public_recipes",
+      "/rest/v1/rpc/saved_community_recipes",
+    ].includes(url.pathname)
+  ) {
     if (controls.schemaMissing) return send(404, { code: "PGRST202" });
     const pick = (value, keys) =>
       Object.fromEntries(keys.map((k) => [k, value[k]]));
@@ -265,6 +334,8 @@ const server = http.createServer(async (req, res) => {
       .filter(
         (r) =>
           r.visibility === "public" &&
+          (url.pathname.endsWith("browse_public_recipes") ||
+            (current && saves.has(current.id + ":" + r.id))) &&
           (!body.p_id || r.id === body.p_id) &&
           (!body.p_query ||
             r.document.title

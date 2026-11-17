@@ -1,4 +1,5 @@
 "use client";
+import { CommunityInteractions } from "./community-interactions";
 import Link from "next/link";
 import Image from "next/image";
 import { useEffect, useState } from "react";
@@ -136,6 +137,7 @@ export function CommunityRecipes() {
                   <h2>{row.document.title}</h2>
                   <p>{row.document.description}</p>
                   <p>작성자 · {row.author_name}</p>
+                  <CommunityInteractions compact id={row.id} />
                 </div>
               </Link>
             </li>

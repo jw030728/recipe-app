@@ -1,4 +1,5 @@
 "use client";
+import { CommunityInteractions } from "./community-interactions";
 import { ShareRecipeLink } from "./share-recipe-link";
 
 import Image from "next/image";
@@ -170,6 +171,7 @@ function RecipeDialogContent({
           {shareId && (
             <div className="community-share">
               <ShareRecipeLink id={shareId} />
+              <CommunityInteractions id={shareId} />
             </div>
           )}
           <div className="detail-meta">

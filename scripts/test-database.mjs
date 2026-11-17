@@ -112,6 +112,7 @@ try {
     "preferences.sql",
     "private-recipes.sql",
     "public-recipes.sql",
+    "community-interactions.sql",
   ]) {
     const result = spawnSync(
       "docker",

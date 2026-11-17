@@ -98,6 +98,25 @@ export type Database = {
     };
     Views: { [_ in never]: never };
     Functions: {
+      community_state: {
+        Args: { p_id: string; p_offset?: number };
+        Returns:
+          import("@/features/community/interactions").InteractionState | null;
+      };
+      community_write: {
+        Args: {
+          p_id: string;
+          p_action: string;
+          p_body?: string;
+          p_comment?: string;
+        };
+        Returns: undefined;
+      };
+      saved_community_recipes: {
+        Args: { p_offset?: number };
+        Returns: PublicRecipe[];
+      };
+
       browse_public_recipes: {
         Args: {
           p_id?: string;
