@@ -211,6 +211,7 @@ function RecipeAppContent({ recipes, ingredients }: RecipeAppProps) {
           ].map(({ id, name, icon: Icon }) => (
             <button
               key={id}
+              disabled={account.status === "loading"}
               onClick={() => navigate(id)}
               aria-current={view === id ? "page" : undefined}
               className={view === id ? "nav-item active" : "nav-item"}
