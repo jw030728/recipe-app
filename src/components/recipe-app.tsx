@@ -223,7 +223,6 @@ function RecipeAppContent({ recipes, ingredients }: RecipeAppProps) {
           ))}
         </nav>
         <div className="account-controls">
-          <Link href="/recipes/community">공개 레시피</Link>
           <span className="sample-badge">
             <span />
             샘플 레시피
@@ -299,6 +298,13 @@ function RecipeAppContent({ recipes, ingredients }: RecipeAppProps) {
                   오늘도, 잘 챙겨 먹어요<span className="text-orange">.</span>
                 </h1>
                 <p>나를 위한 맛있는 시간, 한끼와 함께 시작해요.</p>
+                <Link
+                  className="community-explore-button"
+                  href="/recipes/community"
+                >
+                  공개 레시피 둘러보기{" "}
+                  <ArrowRight size={17} aria-hidden="true" />
+                </Link>
               </div>
               <span className="greeting-mark">
                 <Sprout size={33} strokeWidth={1.4} />

@@ -430,3 +430,55 @@ test("같은 계정의 포커스 재검증 후에도 열어 둔 조리 화면을
       .getByRole("heading", { name: "마늘 오일 파스타", exact: true }),
   ).toBeVisible();
 });
+
+test("계정 카드 메뉴와 프로필·백업·페이지 이동 및 공개 탐색 버튼", async ({
+  page,
+}) => {
+  await login(page);
+  const explore = page.getByRole("link", { name: "공개 레시피 둘러보기" });
+  await expect(explore).toHaveCount(1);
+  await expect(explore).toBeVisible();
+  const greeting = page.locator(".greeting");
+  await expect(
+    greeting.getByRole("link", { name: "공개 레시피 둘러보기" }),
+  ).toBeVisible();
+  await explore.click();
+  await expect(page).toHaveURL(/\/recipes\/community$/);
+  await page.goto("/account");
+  for (const width of [320, 375, 768, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      ),
+    ).toBe(true);
+  }
+  await page.getByRole("link", { name: /프로필 관리/ }).click();
+  await expect(page).toHaveURL(/#profile-settings$/);
+  await page.getByLabel("표시 이름").fill("새로운 요리사");
+  await page.getByRole("button", { name: "프로필 저장" }).click();
+  await expect(page.getByText("프로필을 저장했어요.")).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel("표시 이름")).toHaveValue("새로운 요리사");
+  await page.getByRole("link", { name: /브라우저 데이터 가져오기/ }).click();
+  await expect(page).toHaveURL(/#import-settings$/);
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: /브라우저 자료 백업/ }).click();
+  expect((await download).suggestedFilename()).toBe(
+    "hankki-browser-backup.json",
+  );
+  await page.getByRole("link", { name: /개인 맞춤 설정/ }).click();
+  await expect(page).toHaveURL(/\/account\/preferences$/);
+  await page.goto("/account");
+  await page.getByRole("link", { name: /나만의 레시피/ }).click();
+  await page.getByRole("button", { name: "새 레시피 작성" }).click();
+  await expect(page.getByLabel("레시피 이름 *")).toBeVisible();
+  await page.goto("/account");
+  await page.getByRole("link", { name: /비밀번호 변경/ }).click();
+  await expect(page).toHaveURL(/\/auth\/update-password$/);
+  await page.goto("/account");
+  await page.getByRole("button", { name: /로그아웃/ }).click();
+  await expect(
+    page.getByRole("banner").getByRole("link", { name: "로그인", exact: true }),
+  ).toBeVisible();
+});

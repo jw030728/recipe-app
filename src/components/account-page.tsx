@@ -1,6 +1,43 @@
 "use client";
 
 import Link from "next/link";
+import {
+  BookOpen,
+  SlidersHorizontal,
+  UserRound,
+  Upload,
+  Download,
+  KeyRound,
+  LogOut,
+  ArrowUpRight,
+  type LucideIcon,
+} from "lucide-react";
+import "./account-page.css";
+
+function MenuCard({
+  href,
+  icon: Icon,
+  title,
+  description,
+}: {
+  href: string;
+  icon: LucideIcon;
+  title: string;
+  description: string;
+}) {
+  return (
+    <Link className="account-menu-card" href={href} aria-label={title}>
+      <span className="account-menu-icon">
+        <Icon size={23} aria-hidden="true" />
+      </span>
+      <span>
+        <strong>{title}</strong>
+        <span>{description}</span>
+      </span>
+      <ArrowUpRight size={18} aria-hidden="true" />
+    </Link>
+  );
+}
 import { useEffect, useState } from "react";
 import { useAccount } from "./account-provider";
 import { localIngredients } from "@/features/ingredients/data/local-ingredients";
@@ -109,14 +146,14 @@ export function AccountPage() {
   }
 
   return (
-    <main className="account-page">
+    <main className="account-page account-dashboard">
       <Link className="account-home" href="/">
         ← 한끼로 돌아가기
       </Link>
       <section className="account-panel" aria-labelledby="account-title">
         <p className="section-kicker">MY ACCOUNT</p>
         <h1 id="account-title">내 계정</h1>
-        <Link href="/my-recipes">나만의 레시피 관리 →</Link>
+
         {account.status === "loading" && (
           <p role="status">계정 데이터를 불러오고 있어요…</p>
         )}
@@ -153,60 +190,129 @@ export function AccountPage() {
         {account.status === "authenticated" && (
           <>
             <p className="account-email">{account.data?.user.email}</p>
-            <section
-              className="account-preferences-links"
-              aria-label="개인 맞춤 설정 안내"
-            >
-              <Link className="account-home" href="/account/preferences">
-                개인 맞춤 설정
-              </Link>
-              {account.data?.preferencesAvailable &&
-                (!account.data.preferences ||
-                  account.data.preferences.onboardingStatus ===
-                    "incomplete") && (
-                  <p>
-                    <Link className="account-home" href="/onboarding">
-                      취향 설정 시작하기
-                    </Link>{" "}
-                    · 나중에 건너뛰거나 계정에서 다시 설정할 수 있어요.
-                  </p>
-                )}
-            </section>
-            <form
-              className="auth-form"
-              onSubmit={async (event) => {
-                event.preventDefault();
-                if (
-                  await account.mutate({
-                    action: "update-profile",
-                    displayName: name,
-                  })
-                )
-                  setNotice("프로필을 저장했어요.");
-              }}
-            >
-              <label>
-                표시 이름
-                <input
-                  name="displayName"
-                  maxLength={40}
-                  autoComplete="nickname"
-                  value={name}
-                  disabled={account.busy}
-                  onChange={(e) =>
-                    setEdit({ owner: userId!, value: e.target.value })
-                  }
+            <p className="account-intro">
+              나의 요리와 취향, 계정 자료를 한곳에서 관리해요.
+            </p>
+            <section aria-labelledby="account-menu-title">
+              <h2 id="account-menu-title">나의 한끼</h2>
+              <div className="account-menu-grid">
+                <MenuCard
+                  href="/my-recipes"
+                  icon={BookOpen}
+                  title="나만의 레시피"
+                  description="직접 쓴 레시피 관리와 새 레시피 작성"
                 />
-              </label>
-              <button
-                type="submit"
-                className="primary-button"
-                disabled={account.busy}
+                <MenuCard
+                  href="/account/preferences"
+                  icon={SlidersHorizontal}
+                  title="개인 맞춤 설정"
+                  description="음식 취향·선호도·알레르기 설정"
+                />
+                <MenuCard
+                  href="#profile-settings"
+                  icon={UserRound}
+                  title="프로필 관리"
+                  description="한끼에서 사용할 표시 이름 수정"
+                />
+              </div>
+            </section>
+            <section aria-labelledby="account-data-title">
+              <h2 id="account-data-title">계정 및 데이터 관리</h2>
+              <div className="account-menu-grid account-data-grid">
+                <MenuCard
+                  href="#import-settings"
+                  icon={Upload}
+                  title="브라우저 데이터 가져오기"
+                  description="이 기기의 냉장고와 저장 목록 가져오기"
+                />
+                <button
+                  className="account-menu-card"
+                  aria-label="브라우저 자료 백업"
+                  onClick={backup}
+                >
+                  <span className="account-menu-icon">
+                    <Download size={23} aria-hidden="true" />
+                  </span>
+                  <span>
+                    <strong>브라우저 자료 백업</strong>
+                    <span>이 기기의 자료를 파일로 보관</span>
+                  </span>
+                  <ArrowUpRight size={18} aria-hidden="true" />
+                </button>
+                <MenuCard
+                  href="/auth/update-password"
+                  icon={KeyRound}
+                  title="비밀번호 변경"
+                  description="안전한 비밀번호로 계정 보호"
+                />
+                <button
+                  className="account-menu-card"
+                  aria-label="로그아웃"
+                  disabled={account.busy}
+                  onClick={() => {
+                    void account.logout();
+                  }}
+                >
+                  <span className="account-menu-icon">
+                    <LogOut size={23} aria-hidden="true" />
+                  </span>
+                  <span>
+                    <strong>로그아웃</strong>
+                    <span>이 기기에서 로그인 종료</span>
+                  </span>
+                  <ArrowUpRight size={18} aria-hidden="true" />
+                </button>
+              </div>
+            </section>
+            <section
+              id="profile-settings"
+              className="account-settings-card"
+              aria-labelledby="profile-title"
+            >
+              <h2 id="profile-title">
+                <UserRound size={21} aria-hidden="true" />
+                프로필 관리
+              </h2>
+              <form
+                className="auth-form"
+                onSubmit={async (event) => {
+                  event.preventDefault();
+                  if (
+                    await account.mutate({
+                      action: "update-profile",
+                      displayName: name,
+                    })
+                  )
+                    setNotice("프로필을 저장했어요.");
+                }}
               >
-                {account.busy ? "저장 중…" : "프로필 저장"}
-              </button>
-            </form>
-            <section className="legacy-import" aria-labelledby="import-title">
+                <label>
+                  표시 이름
+                  <input
+                    name="displayName"
+                    maxLength={40}
+                    autoComplete="nickname"
+                    value={name}
+                    disabled={account.busy}
+                    onChange={(e) =>
+                      setEdit({ owner: userId!, value: e.target.value })
+                    }
+                  />
+                </label>
+                <button
+                  type="submit"
+                  className="primary-button"
+                  disabled={account.busy}
+                >
+                  {account.busy ? "저장 중…" : "프로필 저장"}
+                </button>
+              </form>
+            </section>
+            <section
+              id="import-settings"
+              className="legacy-import account-settings-card"
+              aria-labelledby="import-title"
+            >
               <h2 id="import-title">이 브라우저의 자료 가져오기</h2>
               <p>
                 기존 냉장고와 저장 목록을 내 계정 자료에 합칩니다. 브라우저
@@ -262,16 +368,10 @@ export function AccountPage() {
                   </p>
                 )
               )}
-              <button className="account-link-button" onClick={backup}>
-                브라우저 자료 백업
-              </button>
             </section>
-            <Link className="account-home" href="/auth/update-password">
-              비밀번호 변경
-            </Link>
           </>
         )}
-        {(account.status === "authenticated" || account.status === "error") && (
+        {account.status === "error" && (
           <button
             className="account-link-button"
             disabled={account.busy}
