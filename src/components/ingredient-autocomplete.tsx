@@ -14,6 +14,7 @@ interface Props {
   error: boolean;
   disabled?: boolean;
   inputId?: string;
+  errorMessageId?: string;
 }
 
 export function IngredientAutocomplete({
@@ -23,6 +24,7 @@ export function IngredientAutocomplete({
   error,
   disabled = false,
   inputId = "ingredient",
+  errorMessageId = "ingredient-error",
 }: Props) {
   const listId = useId();
   const helpId = `${inputId}-autocomplete-help`;
@@ -80,7 +82,7 @@ export function IngredientAutocomplete({
         aria-controls={showList ? listId : undefined}
         aria-activedescendant={activeId}
         aria-invalid={error}
-        aria-describedby={`ingredient-hint ${helpId}${error ? " ingredient-error" : ""}`}
+        aria-describedby={`ingredient-hint ${helpId}${error ? ` ${errorMessageId}` : ""}`}
         value={value}
         disabled={disabled}
         onChange={(event) => {

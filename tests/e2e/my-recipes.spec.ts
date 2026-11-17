@@ -14,27 +14,84 @@ async function login(page: Page, email = "a@hankki.test") {
 test.beforeEach(async ({ request }) => {
   await request.post("http://127.0.0.1:54329/__test/reset");
 });
-test("작성·수정·인분·새로고침·삭제 확인과 사진 오류 복구", async ({ page }) => {
+async function next(page: Page) {
+  await page.getByRole("button", { name: "다음", exact: true }).click();
+}
+async function step(page: Page, n: number) {
+  await page
+    .getByRole("navigation", { name: "레시피 작성 단계" })
+    .getByRole("button", {
+      name: `${n}. ${["기본 정보", "재료 입력", "조리 과정", "최종 확인"][n - 1]}`,
+      exact: true,
+    })
+    .click();
+}
+const png = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=",
+  "base64",
+);
+async function choosePhoto(page: Page, name = "a.png") {
+  await page
+    .getByLabel("사진 선택")
+    .setInputFiles({ name, mimeType: "image/png", buffer: png });
+}
+async function finish(page: Page) {
+  await step(page, 4);
+  await page.getByRole("button", { name: "비공개 저장", exact: true }).click();
+}
+test("4단계 작성·수정·인분·사진 등록 교체 삭제와 실패 복구", async ({
+  page,
+}) => {
   await login(page);
   await page.goto("/my-recipes");
   await page.getByRole("button", { name: "새 레시피 작성" }).click();
-  await page
-    .getByRole("textbox", { name: "레시피 이름 *", exact: true })
-    .fill("내 달걀 요리");
+  for (const width of [320, 375, 768, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+  }
+  await next(page);
+  await expect(
+    page.getByText("레시피 이름을 입력해 주세요.", { exact: true }),
+  ).toBeVisible();
+  await page.getByLabel("레시피 이름 *", { exact: true }).fill("내 달걀 요리");
+  await choosePhoto(page);
+  await next(page);
+  await next(page);
+  await expect(
+    page.getByText("식재료 이름을 입력해 주세요.", { exact: true }),
+  ).toBeVisible();
   await page.locator("#recipe-ingredient-0").fill("계란");
   await page.getByRole("textbox", { name: "수량 *", exact: true }).fill("1.5");
   await page
     .getByRole("combobox", { name: "단위", exact: true })
     .selectOption("개");
+  await page.getByRole("button", { name: "재료 추가", exact: true }).click();
+  await page.locator("#recipe-ingredient-1").fill("소금");
+  await page
+    .getByRole("textbox", { name: "수량 *", exact: true })
+    .last()
+    .fill("약간");
+  await page
+    .getByRole("button", { name: "재료 위로", exact: true })
+    .last()
+    .click();
+  await expect(page.locator("#recipe-ingredient-0")).toHaveValue("소금");
+  await page
+    .getByRole("button", { name: "재료 삭제", exact: true })
+    .first()
+    .click();
+  await next(page);
+  await next(page);
+  await expect(
+    page.getByText("이 단계의 조리 설명을 입력해 주세요.", { exact: true }),
+  ).toBeVisible();
   await page
     .getByRole("textbox", { name: "조리 설명 *", exact: true })
     .fill("달걀을 고르게 익힌다");
-  await page.getByRole("button", { name: "재료 추가", exact: true }).click();
-  await expect(page.locator("#recipe-ingredient-1")).toBeVisible();
-  await page
-    .getByRole("button", { name: "재료 삭제", exact: true })
-    .last()
-    .click();
   await page.getByRole("button", { name: "단계 추가", exact: true }).click();
   await page
     .getByRole("textbox", { name: "조리 설명 *", exact: true })
@@ -47,43 +104,52 @@ test("작성·수정·인분·새로고침·삭제 확인과 사진 오류 복�
   await expect(
     page.getByRole("textbox", { name: "조리 설명 *", exact: true }).first(),
   ).toHaveValue("접시에 담는다");
+  await page
+    .getByRole("button", { name: "단계 아래로", exact: true })
+    .first()
+    .click();
+  await page.getByRole("button", { name: "단계 추가", exact: true }).click();
+  await page
+    .getByRole("button", { name: "단계 삭제", exact: true })
+    .last()
+    .click();
+  await next(page);
+  await expect(
+    page.getByRole("region", { name: "레시피 최종 미리보기" }),
+  ).toContainText("달걀을 고르게 익힌다");
+  await expect(page.getByAltText("최종 대표 사진")).toBeVisible();
   await page.getByRole("button", { name: "비공개 저장", exact: true }).click();
   await expect(page.locator(".my-notice")).toContainText("레시피를 저장했어요");
-  const png = Buffer.from(
-    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=",
-    "base64",
+  await step(page, 1);
+  await expect(page.getByLabel("레시피 이름 *", { exact: true })).toHaveValue(
+    "내 달걀 요리",
   );
-  await page
-    .getByLabel("사진 선택")
-    .setInputFiles({ name: "a.png", mimeType: "image/png", buffer: png });
-  await expect(page.locator(".my-notice")).toContainText("사진을 변경했어요");
-  await expect(page.getByAltText("대표 사진")).toBeVisible();
+  await expect(page.getByAltText("대표 사진", { exact: true })).toBeVisible();
   await page.request.post("http://127.0.0.1:54329/__test/control", {
     data: { photoFailure: true },
   });
-  await page
-    .getByLabel("사진 선택")
-    .setInputFiles({ name: "retry.png", mimeType: "image/png", buffer: png });
+  await choosePhoto(page, "retry.png");
+  await finish(page);
+  await expect(page.locator(".my-notice")).toContainText(
+    "레시피 본문은 저장했어요",
+  );
   await expect(page.locator(".my-notice")).toContainText(
     "사진을 저장하지 못했어요",
   );
-  await expect(page.getByAltText("대표 사진")).toBeVisible();
   await page.request.post("http://127.0.0.1:54329/__test/control", {
     data: { photoFailure: false },
   });
-  await page
-    .getByLabel("사진 선택")
-    .setInputFiles({ name: "replace.png", mimeType: "image/png", buffer: png });
-  await expect(page.locator(".my-notice")).toContainText("사진을 변경했어요");
-  await page.getByLabel("사진 선택").setInputFiles({
-    name: "bad.png",
-    mimeType: "image/png",
-    buffer: Buffer.from("bad"),
-  });
-  await expect(page.locator(".my-notice")).toContainText("JPEG");
-  await expect(page.getByAltText("대표 사진")).toBeVisible();
+  await page.getByRole("button", { name: "비공개 저장", exact: true }).click();
+  await expect(page.locator(".my-notice")).toContainText("사진도 반영했어요");
+  await step(page, 1);
+  await choosePhoto(page, "replace.png");
+  await finish(page);
+  await expect(page.locator(".my-notice")).toContainText("사진도 반영했어요");
+  await step(page, 1);
   await page.getByRole("button", { name: "사진 삭제", exact: true }).click();
-  await expect(page.getByAltText("대표 사진")).toHaveCount(0);
+  await expect(page.getByAltText("대표 사진", { exact: true })).toHaveCount(0);
+  await finish(page);
+  await expect(page.locator(".my-notice")).toContainText("레시피를 저장했어요");
   await page.getByRole("button", { name: "← 목록으로" }).click();
   await page.getByRole("button", { name: "상세 보기", exact: true }).click();
   await expect(
@@ -95,10 +161,13 @@ test("작성·수정·인분·새로고침·삭제 확인과 사진 오류 복�
   ).toHaveText("6개");
   await page.getByRole("button", { name: "레시피 닫기" }).click();
   await page.getByRole("button", { name: "수정", exact: true }).click();
+  await expect(page.getByLabel("레시피 이름 *", { exact: true })).toHaveValue(
+    "내 달걀 요리",
+  );
   await page
-    .getByRole("textbox", { name: "레시피 이름 *", exact: true })
+    .getByLabel("레시피 이름 *", { exact: true })
     .fill("수정된 내 요리");
-  await page.getByRole("button", { name: "비공개 저장", exact: true }).click();
+  await finish(page);
   await expect(page.locator(".my-notice")).toContainText("레시피를 저장했어요");
   await page.reload();
   await expect(
@@ -199,11 +268,14 @@ test("동일 계정 다른 브라우저 동기화·검색과 미저장 경고", 
   await expect(
     page.getByRole("textbox", { name: "레시피 이름 *", exact: true }),
   ).toHaveValue("공유하지 않는 내 초안");
+  await next(page);
   await page.locator("#recipe-ingredient-0").fill("돈육");
   await page.getByRole("textbox", { name: "수량 *", exact: true }).fill("100");
+  await next(page);
   await page
     .getByRole("textbox", { name: "조리 설명 *", exact: true })
     .fill("충분히 익힌다");
+  await next(page);
   await page.getByRole("button", { name: "비공개 저장", exact: true }).click();
   await expect(page.locator(".my-notice")).toContainText("레시피를 저장했어요");
   const context = await browser.newContext();
@@ -225,4 +297,125 @@ test("동일 계정 다른 브라우저 동기화·검색과 미저장 경고", 
   } finally {
     await context.close();
   }
+});
+
+test("단계 이동·선택 옵션·컵 기준·저장 실패와 중복 제출·공개 수정 상태", async ({
+  page,
+}, testInfo) => {
+  await login(page);
+  await page.goto("/my-recipes");
+  await page.getByRole("button", { name: "새 레시피 작성" }).click();
+  const layout = async () => {
+    for (const width of [320, 375, 768, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      ).toBe(true);
+    }
+  };
+  await layout();
+  await page
+    .getByLabel("레시피 이름 *", { exact: true })
+    .fill("컵으로 만든 요리");
+  await page.getByLabel("요리 소개 (선택)").fill("단계 이동 중에도 소개 유지");
+  await next(page);
+  await layout();
+  await page.locator("#recipe-ingredient-0").fill("우유");
+  await page.getByRole("textbox", { name: "수량 *", exact: true }).fill("0");
+  await next(page);
+  await expect(
+    page.getByRole("textbox", { name: "수량 *", exact: true }),
+  ).toHaveAttribute("aria-invalid", "true");
+  await page.getByRole("textbox", { name: "수량 *", exact: true }).fill("0.5");
+  await page
+    .getByRole("combobox", { name: "단위", exact: true })
+    .selectOption("컵");
+  await page
+    .getByRole("combobox", { name: "컵 용량 기준" })
+    .selectOption("236.5882");
+  await page.getByText("손질 방법·선택 재료 (선택)", { exact: true }).click();
+  await page.getByLabel("손질 방법 (선택)").fill("차갑게 준비");
+  await page.getByLabel("선택 재료", { exact: true }).check();
+  await next(page);
+  await layout();
+  await page.getByLabel("조리 설명 *", { exact: true }).fill("천천히 데운다");
+  await page
+    .getByText("시간·불 세기·완료 기준·주의사항 (선택)", { exact: true })
+    .click();
+  await page.getByLabel("단계 시간 (분, 선택)").fill("2");
+  await page.getByLabel("불 세기 (선택)").selectOption("medium-low");
+  await page.getByLabel("완료 기준 (선택)").fill("김이 오르면 완료");
+  await page.getByLabel("주의사항 (선택)").fill("넘치지 않게 관찰");
+  await next(page);
+  await layout();
+  await expect(
+    page.getByRole("region", { name: "레시피 최종 미리보기" }),
+  ).toContainText("차갑게 준비");
+  await expect(
+    page.getByRole("region", { name: "레시피 최종 미리보기" }),
+  ).toContainText("½컵(약 118mL)");
+  await page.setViewportSize({
+    width: testInfo.project.name.startsWith("mobile") ? 375 : 1280,
+    height: 900,
+  });
+  await page.screenshot({
+    path: `/tmp/hankki-wizard-${testInfo.project.name}.png`,
+    fullPage: true,
+  });
+  await step(page, 1);
+  await expect(page.getByLabel("요리 소개 (선택)")).toHaveValue(
+    "단계 이동 중에도 소개 유지",
+  );
+  await step(page, 4);
+  let attempts = 0;
+  await page.route("**/api/my-recipes", async (route) => {
+    if (route.request().method() === "POST") {
+      attempts++;
+      await new Promise((r) => setTimeout(r, 250));
+      await route.fulfill({
+        status: 503,
+        contentType: "application/json",
+        body: JSON.stringify({
+          message: "테스트 연결 실패: 다시 시도해 주세요.",
+        }),
+      });
+    } else await route.continue();
+  });
+  await page.getByRole("button", { name: "비공개 저장", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "저장 중…", exact: true }),
+  ).toBeDisabled();
+  await expect(page.locator(".my-notice")).toContainText("테스트 연결 실패");
+  expect(attempts).toBe(1);
+  await step(page, 1);
+  await expect(page.getByLabel("레시피 이름 *", { exact: true })).toHaveValue(
+    "컵으로 만든 요리",
+  );
+  await page.unroute("**/api/my-recipes");
+  await finish(page);
+  await expect(page.locator(".my-notice")).toContainText("레시피를 저장했어요");
+  await page.getByRole("button", { name: "← 목록으로" }).click();
+  page.once("dialog", (d) => d.accept());
+  await page.getByRole("button", { name: "공개하기", exact: true }).click();
+  await expect(
+    page.getByText("공개 상태 · 공개", { exact: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "수정", exact: true }).click();
+  await page
+    .getByLabel("레시피 이름 *", { exact: true })
+    .fill("공개 수정 유지");
+  await step(page, 4);
+  await expect(
+    page.getByText("기존 공개 상태가 유지돼요. 수정한 내용도 공개돼요."),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: "변경사항 저장", exact: true })
+    .click();
+  await expect(page.locator(".my-notice")).toContainText("레시피를 저장했어요");
+  await page.getByRole("button", { name: "← 목록으로" }).click();
+  await expect(
+    page.getByText("공개 상태 · 공개", { exact: true }),
+  ).toBeVisible();
 });

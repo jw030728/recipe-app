@@ -104,3 +104,188 @@
 .my-recipes legend {
   font-weight: 650;
 }
+
+/* Recipe editor: one task per screen, using Hankki's existing palette. */
+.wizard-progress {
+  margin: 24px 0;
+}
+.wizard-progress ol {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  list-style: none;
+  padding: 0;
+}
+.wizard-progress li {
+  min-width: 0;
+}
+.my-recipes .wizard-progress button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  height: 100%;
+  padding: 14px 8px;
+  background: #fffefa;
+  border-color: var(--line);
+  font-size: 13px;
+}
+.my-recipes .wizard-progress button[aria-current="step"] {
+  background: var(--green);
+  color: #fffefa;
+  border-color: var(--green);
+  font-weight: 650;
+}
+.wizard-progress svg {
+  flex-shrink: 0;
+}
+.wizard-heading {
+  scroll-margin-top: 20px;
+}
+.editor-hint {
+  font-size: 13px;
+  color: #758167;
+}
+.recipe-wizard .wizard-section {
+  background: #fffefa;
+  margin-top: 24px;
+  padding: clamp(16px, 3vw, 28px);
+  border-color: var(--line);
+}
+.recipe-wizard [hidden] {
+  display: none !important;
+}
+.recipe-wizard .wizard-section > fieldset {
+  background: #fafbf5;
+  border-color: var(--line);
+  padding: 20px;
+}
+.recipe-wizard label {
+  font-size: 14px;
+  line-height: 1.7;
+}
+.recipe-wizard input,
+.recipe-wizard textarea,
+.recipe-wizard select {
+  margin-top: 6px;
+  scroll-margin-block: 100px;
+}
+.editor-options {
+  margin: 18px 0;
+  padding: 12px 14px;
+  background: #edf0e6;
+  border-radius: 10px;
+}
+.editor-options summary {
+  cursor: pointer;
+  min-height: 44px;
+  display: list-item;
+  align-content: center;
+  font-size: 13px;
+  font-weight: 600;
+}
+.editor-photo {
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+.editor-photo h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 650;
+}
+.editor-photo p {
+  font-size: 13px;
+  color: #758167;
+}
+.my-recipes .editor-error,
+.editor-error-summary {
+  color: #a23724;
+  font-size: 13px;
+  line-height: 1.7;
+}
+.editor-error-summary {
+  padding: 14px;
+  border: 1px solid #c88875;
+  border-radius: 10px;
+  background: #fff4ed;
+}
+.recipe-wizard [aria-invalid="true"] {
+  border-color: #b34b32;
+  background: #fff8f3;
+}
+.editor-review {
+  padding: 24px;
+  background: #fffefa;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow-wrap: anywhere;
+}
+.editor-review h3 {
+  font-size: 18px;
+  font-weight: 650;
+  margin: 18px 0 10px;
+}
+.editor-review ul {
+  list-style: disc;
+  padding-left: 20px;
+}
+.editor-review ol {
+  list-style: decimal;
+  padding-left: 24px;
+}
+.editor-review li {
+  margin: 12px 0;
+  white-space: pre-wrap;
+}
+.editor-review p {
+  white-space: pre-wrap;
+}
+.wizard-footer {
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  position: sticky;
+  bottom: 0;
+  padding: 16px 0 max(16px, env(safe-area-inset-bottom));
+  background: var(--background, #f8f7f2);
+  z-index: 2;
+}
+.my-recipes .wizard-footer button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 50px;
+  min-width: 90px;
+}
+.my-recipes .wizard-footer .wizard-primary {
+  background: var(--green);
+  color: #fffefa;
+  flex: 1;
+  max-width: 320px;
+  font-weight: 650;
+}
+@media (max-width: 500px) {
+  .wizard-progress ol {
+    gap: 5px;
+  }
+  .my-recipes .wizard-progress button {
+    flex-direction: column;
+    font-size: 11px;
+    padding: 10px 3px;
+  }
+  .recipe-wizard .wizard-section > fieldset {
+    padding: 14px;
+  }
+  .editor-review {
+    padding: 16px;
+  }
+  .recipe-wizard .my-actions button {
+    flex: 1;
+    padding: 10px 8px;
+    font-size: 12px;
+  }
+}
