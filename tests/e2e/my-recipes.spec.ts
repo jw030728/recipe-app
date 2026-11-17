@@ -118,9 +118,23 @@ test("4단계 작성·수정·인분·사진 등록 교체 삭제와 실패 복�
     page.getByRole("region", { name: "레시피 최종 미리보기" }),
   ).toContainText("달걀을 고르게 익힌다");
   await expect(page.getByAltText("최종 대표 사진")).toBeVisible();
+  await page.route("**/api/my-recipes/photo", async (route) => {
+    await new Promise((r) => setTimeout(r, 300));
+    await route.continue();
+  });
   await page.getByRole("button", { name: "비공개 저장", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "저장 중…", exact: true }),
+  ).toBeDisabled();
+  await expect(
+    page.getByRole("region", { name: "레시피 최종 미리보기" }),
+  ).toBeVisible();
+
   await expect(page.locator(".my-notice")).toContainText("레시피를 저장했어요");
-  await step(page, 1);
+  await expect(
+    page.getByRole("button", { name: "새 레시피 작성" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "수정", exact: true }).click();
   await expect(page.getByLabel("레시피 이름 *", { exact: true })).toHaveValue(
     "내 달걀 요리",
   );
@@ -141,16 +155,18 @@ test("4단계 작성·수정·인분·사진 등록 교체 삭제와 실패 복�
   });
   await page.getByRole("button", { name: "비공개 저장", exact: true }).click();
   await expect(page.locator(".my-notice")).toContainText("사진도 반영했어요");
-  await step(page, 1);
+  await page.getByRole("button", { name: "수정", exact: true }).click();
   await choosePhoto(page, "replace.png");
   await finish(page);
   await expect(page.locator(".my-notice")).toContainText("사진도 반영했어요");
-  await step(page, 1);
+  await page.getByRole("button", { name: "수정", exact: true }).click();
   await page.getByRole("button", { name: "사진 삭제", exact: true }).click();
   await expect(page.getByAltText("대표 사진", { exact: true })).toHaveCount(0);
   await finish(page);
   await expect(page.locator(".my-notice")).toContainText("레시피를 저장했어요");
-  await page.getByRole("button", { name: "← 목록으로" }).click();
+  await expect(
+    page.getByRole("button", { name: "새 레시피 작성" }),
+  ).toBeVisible();
   await page.getByRole("button", { name: "상세 보기", exact: true }).click();
   await expect(
     page.getByRole("dialog").locator(".measurement-value"),
@@ -396,7 +412,9 @@ test("단계 이동·선택 옵션·컵 기준·저장 실패와 중복 제출·
   await page.unroute("**/api/my-recipes");
   await finish(page);
   await expect(page.locator(".my-notice")).toContainText("레시피를 저장했어요");
-  await page.getByRole("button", { name: "← 목록으로" }).click();
+  await expect(
+    page.getByRole("button", { name: "새 레시피 작성" }),
+  ).toBeVisible();
   page.once("dialog", (d) => d.accept());
   await page.getByRole("button", { name: "공개하기", exact: true }).click();
   await expect(
@@ -414,7 +432,9 @@ test("단계 이동·선택 옵션·컵 기준·저장 실패와 중복 제출·
     .getByRole("button", { name: "변경사항 저장", exact: true })
     .click();
   await expect(page.locator(".my-notice")).toContainText("레시피를 저장했어요");
-  await page.getByRole("button", { name: "← 목록으로" }).click();
+  await expect(
+    page.getByRole("button", { name: "새 레시피 작성" }),
+  ).toBeVisible();
   await expect(
     page.getByText("공개 상태 · 공개", { exact: true }),
   ).toBeVisible();
