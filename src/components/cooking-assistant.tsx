@@ -6,6 +6,7 @@ import type { Turn } from "@/features/cooking-assistant/contracts";
 import type { ServingSelection } from "@/features/recipes/servings";
 import "./cooking-assistant.css";
 export function CookingAssistant(props: {
+  authHref?: string;
   recipeId: string;
   title: string;
   servings: ServingSelection;
@@ -26,12 +27,14 @@ function AssistantPanel({
   servings,
   authenticated,
   canSend,
+  authHref = "/auth",
 }: {
   recipeId: string;
   title: string;
   servings: ServingSelection;
   authenticated: boolean;
   canSend: boolean;
+  authHref?: string;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
@@ -279,7 +282,7 @@ function AssistantPanel({
           </form>
         ) : (
           <p>
-            로그인 후 질문할 수 있어요. <Link href="/auth">로그인하기</Link>
+            로그인 후 질문할 수 있어요. <Link href={authHref}>로그인하기</Link>
           </p>
         )}
       </dialog>

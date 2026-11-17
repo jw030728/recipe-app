@@ -1,5 +1,6 @@
 "use client";
 
+import { recipeReturn } from "@/features/auth/recipe-return";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -109,7 +110,11 @@ export function AuthForm({ update = false }: { update?: boolean }) {
         });
         if (error) setError(authErrorMessage(error));
         else {
-          router.replace("/");
+          router.replace(
+            recipeReturn(
+              new URLSearchParams(window.location.search).get("returnTo"),
+            )?.path ?? "/",
+          );
           router.refresh();
         }
       } else if (mode === "signup") {

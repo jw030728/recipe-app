@@ -1,4 +1,5 @@
 "use client";
+import { recipeLoginHref, recipeReturn } from "@/features/auth/recipe-return";
 import { CookingAssistant } from "./cooking-assistant";
 import { CommunityInteractions } from "./community-interactions";
 import { ShareRecipeLink } from "./share-recipe-link";
@@ -39,6 +40,7 @@ import {
 import "./recipe-servings.css";
 
 interface Props {
+  initialServings?: ServingSelection;
   authorName?: string;
   shareId?: string;
   privateRecipe?: boolean;
@@ -101,13 +103,29 @@ function RecipeDialogContent({
   privatePhoto,
   authorName,
   shareId,
+  initialServings,
 }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const servingsId = useId();
   const baseServings = recipeBaseServings(recipe.base_servings);
   const [selectedServings, setSelectedServings] = useState<ServingSelection>(
-    () => initialRecipeServings(recipe.base_servings),
+    () => {
+      if (initialServings) return initialServings;
+      const target =
+        typeof window === "undefined"
+          ? null
+          : recipeReturn(location.pathname + location.search);
+      return target?.recipeId === recipe.id.replace(/^user:/, "") &&
+        target.servings
+        ? target.servings
+        : initialRecipeServings(recipe.base_servings);
+    },
   );
+  const authHref = shareId
+    ? recipeLoginHref(shareId, selectedServings, true)
+    : !privateRecipe
+      ? recipeLoginHref(recipe.id, selectedServings)
+      : "/auth";
   const displayedIngredients = scaledRecipeIngredients(
     recipe,
     selectedServings,
@@ -116,13 +134,20 @@ function RecipeDialogContent({
   useEffect(() => {
     const dialog = ref.current;
     dialog?.showModal();
+    const target = recipeReturn(location.pathname + location.search);
+    if (
+      target?.recipeId === recipe.id.replace(/^user:/, "") &&
+      location.pathname.startsWith("/recipes/community/") &&
+      target.servings
+    )
+      history.replaceState(history.state, "", location.pathname);
     const original = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
       dialog?.close();
       document.body.style.overflow = original;
     };
-  }, []);
+  }, [recipe.id]);
 
   return (
     <dialog
@@ -169,6 +194,7 @@ function RecipeDialogContent({
           <h2 id="detail-title">{recipe.title}</h2>
           <p>{recipe.description}</p>
           <CookingAssistant
+            authHref={authHref}
             recipeId={recipe.id}
             title={recipe.title}
             servings={selectedServings}
@@ -177,7 +203,7 @@ function RecipeDialogContent({
           {shareId && (
             <div className="community-share">
               <ShareRecipeLink id={shareId} />
-              <CommunityInteractions id={shareId} />
+              <CommunityInteractions id={shareId} authHref={authHref} />
             </div>
           )}
           <div className="detail-meta">

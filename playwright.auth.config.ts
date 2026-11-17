@@ -5,6 +5,7 @@ export default defineConfig({
   ...original,
   testMatch: [
     "auth.spec.ts",
+    "login-return.spec.ts",
     "preferences.spec.ts",
     "my-recipes.spec.ts",
     "recipe-drafts.spec.ts",
