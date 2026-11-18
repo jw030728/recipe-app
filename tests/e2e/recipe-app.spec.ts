@@ -1,3 +1,4 @@
+import { navigateSection } from "./navigation";
 import { expect, test } from "@playwright/test";
 
 test("기본 화면은 모바일부터 데스크톱까지 가로 넘침 없이 표시된다", async ({
@@ -18,7 +19,10 @@ test("기본 화면은 모바일부터 데스크톱까지 가로 넘침 없이 �
   for (const width of [320, 375, 430, 768, 1280]) {
     await page.setViewportSize({ width, height: 850 });
     await expect(
-      page.getByRole("navigation", { name: "주 메뉴" }),
+      page.getByRole("navigation", {
+        name: width < 768 ? "모바일 하단 메뉴" : "주 메뉴",
+        exact: true,
+      }),
     ).toBeVisible();
     expect(
       await page.evaluate(
@@ -57,10 +61,10 @@ test("저장한 레시피가 새로고침 후에도 유지되고 해제할 수 �
   await page
     .getByRole("button", { name: "반숙 달걀 김치볶음밥 저장", exact: true })
     .click();
-  await page.getByRole("button", { name: "저장한 레시피" }).click();
+  await navigateSection(page, "saved");
   await expect(page.getByRole("article")).toHaveCount(1);
   await page.reload();
-  await page.getByRole("button", { name: "저장한 레시피" }).click();
+  await navigateSection(page, "saved");
   await expect(page.getByRole("article")).toHaveCount(1);
   await page
     .getByRole("button", {
@@ -73,7 +77,7 @@ test("저장한 레시피가 새로고침 후에도 유지되고 해제할 수 �
 
 test("재료를 추가/검증/삭제하고 저장값을 복원한다", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "내 냉장고", exact: true }).click();
+  await navigateSection(page, "pantry");
   const input = page.getByRole("combobox", { name: "재료 추가" });
   const add = page.getByRole("button", { name: "추가", exact: true });
   await add.click();
@@ -89,7 +93,7 @@ test("재료를 추가/검증/삭제하고 저장값을 복원한다", async ({ 
     "이미 냉장고",
   );
   await page.reload();
-  await page.getByRole("button", { name: "내 냉장고", exact: true }).click();
+  await navigateSection(page, "pantry");
   await page.getByRole("button", { name: "토마토 삭제" }).click();
   await expect(page.getByRole("button", { name: "토마토 삭제" })).toHaveCount(
     0,
@@ -98,7 +102,7 @@ test("재료를 추가/검증/삭제하고 저장값을 복원한다", async ({ 
 
 test("내 재료의 변경이 샘플 추천 순서에 반영된다", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "내 냉장고", exact: true }).click();
+  await navigateSection(page, "pantry");
   for (const name of ["밥", "간장"]) {
     await page.getByRole("combobox", { name: "재료 추가" }).fill(name);
     await page.getByRole("button", { name: "추가", exact: true }).click();
@@ -151,7 +155,7 @@ test("잘못된 저장 데이터와 저장소 차단에도 기본 화면을 사�
     localStorage.setItem("hankki:saved:v1", JSON.stringify({ wrong: true }));
   });
   await page.goto("/");
-  await page.getByRole("button", { name: "내 냉장고", exact: true }).click();
+  await navigateSection(page, "pantry");
   await expect(page.getByRole("button", { name: "달걀 삭제" })).toBeVisible();
   await page.addInitScript(() => {
     Storage.prototype.getItem = () => {
@@ -165,5 +169,6 @@ test("잘못된 저장 데이터와 저장소 차단에도 기본 화면을 사�
   await expect(page.getByRole("main").getByRole("alert")).toContainText(
     "이번 방문에서만",
   );
+  await navigateSection(page, "home");
   await expect(page.getByRole("article")).toHaveCount(6);
 });

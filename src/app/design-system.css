@@ -1,0 +1,104 @@
+/* PR #21: shared foundations; individual screen redesigns follow separately. */
+:root {
+  --surface-canvas: #faf9f5;
+  --surface-card: #fffefa;
+  --surface-selected: #eff3e7;
+  --color-brand: #345c40;
+  --color-text: #29362b;
+  --color-text-secondary: #62685e;
+  --color-accent: #c5683d;
+  --color-border: #e9e8df;
+  --radius-control: 12px;
+  --radius-card: 16px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --touch-target: 44px;
+  --mobile-nav-height: 64px;
+  --mobile-nav-space: calc(
+    var(--mobile-nav-height) + env(safe-area-inset-bottom, 0px) + 1px
+  );
+}
+.ui-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-width: var(--touch-target);
+  min-height: var(--touch-target);
+  padding: 10px 16px;
+  border: 1px solid var(--color-brand);
+  border-radius: var(--radius-control);
+  background: var(--surface-card);
+  color: var(--color-brand);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.ui-card {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--surface-card);
+  padding: var(--space-4);
+}
+.ui-input {
+  min-height: var(--touch-target);
+  padding: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--surface-card);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 16px;
+}
+.ui-feedback {
+  padding: var(--space-4);
+  border-radius: var(--radius-control);
+  background: var(--surface-selected);
+  color: var(--color-text);
+  font-size: 14px;
+  line-height: 1.6;
+}
+.ui-button:focus-visible,
+.ui-input:focus-visible {
+  outline: 3px solid var(--color-accent);
+  outline-offset: 3px;
+}
+.collection-destinations {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-bottom: var(--space-6);
+}
+.collection-destinations > a {
+  flex: 1 1 180px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  color: var(--color-brand);
+  text-decoration: none;
+  min-height: 76px;
+  overflow-wrap: anywhere;
+}
+.collection-destinations > a[aria-current="page"] {
+  border-color: var(--color-brand);
+  background: var(--surface-selected);
+}
+.collection-destinations span {
+  color: var(--color-text-secondary);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.recipe-destinations {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-6);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ui-button {
+    transition: none;
+  }
+}

@@ -1,11 +1,12 @@
 "use client";
 
-import { useCallback, useMemo, useState, useEffect } from "react";
+import { useCallback, useMemo, useState, useEffect, Suspense } from "react";
 import { recipeReturn } from "@/features/auth/recipe-return";
 import type { ServingSelection } from "@/features/recipes/servings";
 import { useSavedCommunity } from "@/features/community/use-saved-community";
 import { toRecipe } from "@/features/my-recipes/domain";
-import { useRouter } from "next/navigation";
+import { homeView, type HomeView } from "@/features/navigation/mobile";
+import { useSearchParams, useRouter } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
 import { useAccount } from "./account-provider";
@@ -56,7 +57,7 @@ import type {
   IngredientDictionary,
 } from "@/features/ingredients/types";
 
-type View = "home" | "pantry" | "saved";
+type View = HomeView;
 const categories: (RecipeCategory | "전체")[] = [
   "전체",
   "한식",
@@ -77,6 +78,13 @@ export function RecipeApp(props: RecipeAppProps) {
   return <RecipeAppContent key={account.identity ?? "guest"} {...props} />;
 }
 
+function HomeViewRoute({ onChange }: { onChange: (view: View) => void }) {
+  const params = useSearchParams();
+  const view = homeView(params.get("view"));
+  // A tiny URL bridge keeps the main recipe screen server-renderable.
+  useEffect(() => onChange(view), [view, onChange]);
+  return null;
+}
 function RecipeAppContent({ recipes, ingredients }: RecipeAppProps) {
   const account = useAccount();
   const guest = account.status === "guest";
@@ -178,8 +186,15 @@ function RecipeAppContent({ recipes, ingredients }: RecipeAppProps) {
     ? recommendRecipes(filtered, pantry.value, dictionary)
     : filtered;
 
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Keep existing filter reset behavior when entering a section through its URL.
+    setQuery("");
+    setCategory("전체");
+    setNotice("");
+  }, [view]);
   function navigate(next: View) {
     setView(next);
+    router.push(next === "home" ? "/" : `/?view=${next}`, { scroll: false });
     setQuery("");
     setCategory("전체");
     setNotice("");
@@ -254,6 +269,9 @@ function RecipeAppContent({ recipes, ingredients }: RecipeAppProps) {
 
   return (
     <div className="app-shell">
+      <Suspense fallback={null}>
+        <HomeViewRoute onChange={setView} />
+      </Suspense>
       <a href="#main" className="skip-link">
         본문으로 바로가기
       </a>
@@ -558,6 +576,35 @@ function RecipeAppContent({ recipes, ingredients }: RecipeAppProps) {
             id="recipes"
             aria-labelledby="recipe-heading"
           >
+            {view === "saved" && (
+              <nav className="collection-destinations" aria-label="보관함 메뉴">
+                <Link
+                  className="ui-card"
+                  href="/?view=saved"
+                  aria-current="page"
+                >
+                  <strong>저장한 레시피</strong>
+                  <span>기본·공개 레시피 저장 목록</span>
+                </Link>
+                <Link className="ui-card" href="/my-recipes">
+                  <strong>내가 작성한 레시피</strong>
+                  <span>나만의 레시피 관리 및 새 레시피 작성</span>
+                </Link>
+              </nav>
+            )}
+            {view === "recipes" && (
+              <nav
+                className="recipe-destinations"
+                aria-label="레시피 탐색 경로"
+              >
+                <a className="ui-button" href="#recipes">
+                  기본 레시피
+                </a>
+                <Link className="ui-button" href="/recipes/community">
+                  공개 레시피 둘러보기
+                </Link>
+              </nav>
+            )}
             <div className="section-heading">
               <div>
                 <span className="section-kicker">

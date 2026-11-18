@@ -1,3 +1,4 @@
+import { navigateSection } from "./navigation";
 import { expect, test, type Page } from "@playwright/test";
 import { newDraft } from "../../src/features/my-recipes/domain";
 test.skip(!process.env.HANKKI_AUTH_E2E, "Use isolated Auth fixture");
@@ -383,7 +384,7 @@ test("좋아요·댓글·저장과 익명 읽기 및 비공개 차단", async ({
       bpage.getByRole("button", { name: "좋아요 취소" }),
     ).toBeVisible();
     await bpage.goto("/");
-    await bpage.getByRole("button", { name: "저장한 레시피" }).click();
+    await navigateSection(bpage, "saved");
     await expect(
       bpage.getByRole("button", { name: "공개 달걀 요리", exact: true }),
     ).toBeVisible();
