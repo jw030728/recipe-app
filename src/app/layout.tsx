@@ -1,3 +1,4 @@
+import { MobileNavigation } from "@/components/mobile-navigation";
 import Script from "next/script";
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
@@ -12,6 +13,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  viewportFit: "cover",
   themeColor: "#faf9f5",
 };
 
@@ -25,7 +27,10 @@ export default function RootLayout({
           id="recipe-leave-guard"
           strategy="beforeInteractive"
         >{`window.addEventListener('popstate',function(event){window.__hankkiRecipeLeave?.(event)},true);`}</Script>
-        <AccountProvider>{children}</AccountProvider>
+        <AccountProvider>
+          {children}
+          <MobileNavigation />
+        </AccountProvider>
       </body>
     </html>
   );

@@ -1,3 +1,4 @@
+import { navigateSection } from "./navigation";
 import { expect, test, type Page } from "@playwright/test";
 
 async function openPantry(page: Page, items: string[] = []) {
@@ -8,7 +9,7 @@ async function openPantry(page: Page, items: string[] = []) {
     items,
   );
   await page.reload();
-  await page.getByRole("button", { name: "내 냉장고", exact: true }).click();
+  await navigateSection(page, "pantry");
   await expect(
     page.getByRole("button", { name: "추가", exact: true }),
   ).toBeEnabled();
@@ -158,7 +159,7 @@ test("기존 동의어 저장값을 표준화하고 중복과 사용자 재료�
     ),
   ).toEqual(["달걀", "돼지고기", "직접 기른 허브"]);
   await page.reload();
-  await page.getByRole("button", { name: "내 냉장고", exact: true }).click();
+  await navigateSection(page, "pantry");
   await expect(page.getByRole("button", { name: "달걀 삭제" })).toHaveCount(1);
   await page.getByRole("button", { name: "달걀 삭제" }).click();
   await expect(page.getByRole("button", { name: "달걀 삭제" })).toHaveCount(0);

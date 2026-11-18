@@ -1,18 +1,19 @@
 @import "tailwindcss";
+@import "./design-system.css";
 
 @theme inline {
-  --color-background: #faf9f5;
+  --color-background: var(--surface-canvas);
   --color-foreground: #29362b;
   --font-sans:
     "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", Arial, sans-serif;
 }
 
 :root {
-  --green: #345c40;
-  --dark: #29362b;
+  --green: var(--color-brand);
+  --dark: var(--color-text);
   --muted: #73776d;
-  --orange: #c5683d;
-  --line: #e9e8df;
+  --orange: var(--color-accent);
+  --line: var(--color-border);
 }
 * {
   box-sizing: border-box;
@@ -1343,9 +1344,6 @@ input {
   }
 }
 @media (max-width: 640px) {
-  body {
-    padding-bottom: calc(78px + env(safe-area-inset-bottom));
-  }
   .site-header {
     padding: 16px 20px;
     min-height: 75px;
@@ -1362,40 +1360,6 @@ input {
   }
   .sample-badge {
     font-size: 10px;
-  }
-  .main-nav {
-    position: fixed;
-    z-index: 20;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    margin: 0;
-    border-top: 1px solid #e3e5d8;
-    background: #fffef9f7;
-    backdrop-filter: blur(14px);
-    padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 4px;
-  }
-  .nav-item {
-    flex-direction: column;
-    gap: 6px;
-    padding: 8px 4px;
-    font-size: 10px;
-    position: relative;
-    border-radius: 9px;
-    min-height: 58px;
-  }
-  .nav-item.active {
-    background: #eff3e7;
-  }
-  .nav-count {
-    position: absolute;
-    top: 5px;
-    left: calc(50% + 9px);
-    font-size: 8px;
-    padding: 1px 4px;
   }
   .main-content {
     padding: 27px 20px 0;

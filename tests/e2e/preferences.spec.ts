@@ -1,3 +1,4 @@
+import { navigateSection } from "./navigation";
 import { expect, test, type Page } from "@playwright/test";
 
 test.skip(
@@ -318,7 +319,7 @@ test("개인 설정 테이블 미적용·비로그인 상태에서도 기존 검
   await expect(
     page.getByRole("link", { name: "취향 설정 시작하기", exact: true }),
   ).toHaveCount(0);
-  await page.getByRole("button", { name: "내 냉장고", exact: true }).click();
+  await navigateSection(page, "pantry");
   await page.getByRole("combobox", { name: "재료 추가" }).fill("토마토");
   await page.getByRole("button", { name: "추가", exact: true }).click();
   await expect(page.getByRole("button", { name: "토마토 삭제" })).toBeVisible();

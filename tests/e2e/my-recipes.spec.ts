@@ -439,3 +439,22 @@ test("단계 이동·선택 옵션·컵 기준·저장 실패와 중복 제출·
     page.getByText("공개 상태 · 공개", { exact: true }),
   ).toBeVisible();
 });
+
+test("모바일 메뉴는 작성·수정 중 숨기고 목록에서 복원한다", async ({
+  page,
+}) => {
+  await login(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/my-recipes");
+  const nav = page.getByRole("navigation", {
+    name: "모바일 하단 메뉴",
+    exact: true,
+  });
+  await expect(nav).toBeVisible();
+  await page
+    .getByRole("button", { name: "새 레시피 작성", exact: true })
+    .click();
+  await expect(nav).not.toBeVisible();
+  await page.getByRole("button", { name: "← 목록으로", exact: true }).click();
+  await expect(nav).toBeVisible();
+});

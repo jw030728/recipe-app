@@ -1,3 +1,4 @@
+import { navigateSection } from "./navigation";
 import { expect, test, type Page } from "@playwright/test";
 
 test.skip(
@@ -22,7 +23,7 @@ async function login(
   ).toBeVisible();
 }
 async function add(page: Page, name: string) {
-  await page.getByRole("button", { name: "내 냉장고", exact: true }).click();
+  await navigateSection(page, "pantry");
   await page.getByRole("combobox", { name: "재료 추가" }).fill(name);
   await page.getByRole("button", { name: "추가", exact: true }).click();
 }
@@ -48,7 +49,7 @@ test("로그인·프로필·냉장고·저장·새로고침·로그아웃과 다
   await expect(page.getByRole("button", { name: "İ식재료 삭제" })).toHaveCount(
     0,
   );
-  await page.getByRole("button", { name: "레시피 탐색", exact: true }).click();
+  await navigateSection(page, "home");
   await page
     .getByRole("button", { name: "반숙 달걀 김치볶음밥 저장", exact: true })
     .click();
@@ -59,7 +60,7 @@ test("로그인·프로필·냉장고·저장·새로고침·로그아웃과 다
     }),
   ).toHaveAttribute("aria-pressed", "true");
   await page.reload();
-  await page.getByRole("button", { name: "저장한 레시피" }).click();
+  await navigateSection(page, "saved");
   await expect(page.getByRole("article")).toHaveCount(1);
   await page.getByRole("link", { name: "내 계정", exact: true }).click();
   await page.getByLabel("표시 이름").fill("나의 주방");
@@ -74,9 +75,9 @@ test("로그인·프로필·냉장고·저장·새로고침·로그아웃과 다
     page.getByRole("banner").getByRole("link", { name: "로그인", exact: true }),
   ).toBeVisible();
   await login(page, "b@hankki.test");
-  await page.getByRole("button", { name: "내 냉장고", exact: true }).click();
+  await navigateSection(page, "pantry");
   await expect(page.getByRole("button", { name: "달걀 삭제" })).toHaveCount(0);
-  await page.getByRole("button", { name: "저장한 레시피" }).click();
+  await navigateSection(page, "saved");
   await expect(page.getByRole("article")).toHaveCount(0);
   await page.getByRole("link", { name: "내 계정", exact: true }).click();
   await expect(page.getByLabel("표시 이름")).toHaveValue("");
@@ -218,7 +219,7 @@ test("가져오기는 명시적 동의·원본 보존·중복 방지·다른 계
   await expect(
     page.getByText("샘플 레시피 · 내 계정에 저장돼요"),
   ).toBeVisible();
-  await page.getByRole("button", { name: "내 냉장고", exact: true }).click();
+  await navigateSection(page, "pantry");
   await expect(page.getByRole("button", { name: "달걀 삭제" })).toHaveCount(0);
   await page.getByRole("link", { name: "내 계정", exact: true }).click();
   const button = page.getByRole("button", {
@@ -242,7 +243,7 @@ test("가져오기는 명시적 동의·원본 보존·중복 방지·다른 계
     page.getByText("이 자료는 이미 가져왔어요.", { exact: true }),
   ).toBeVisible();
   await page.getByRole("link", { name: "← 한끼로 돌아가기" }).click();
-  await page.getByRole("button", { name: "내 냉장고", exact: true }).click();
+  await navigateSection(page, "pantry");
   await expect(page.getByRole("button", { name: "달걀 삭제" })).toHaveCount(1);
   await expect(page.getByRole("button", { name: "돼지고기 삭제" })).toHaveCount(
     1,
@@ -306,7 +307,7 @@ test("세션 무효화 후 비공개 데이터 제거·API 접근 차단", async
   await expect(
     page.getByRole("banner").getByRole("link", { name: "로그인", exact: true }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "내 냉장고", exact: true }).click();
+  await navigateSection(page, "pantry");
   await expect(page.getByRole("button", { name: "단독재료 삭제" })).toHaveCount(
     0,
   );
@@ -401,7 +402,7 @@ test("다른 탭에서 계정이 바뀌면 이전 냉장고와 입력 초안을 
   await expect(
     page.getByText("샘플 레시피 · 내 계정에 저장돼요"),
   ).toBeVisible();
-  await page.getByRole("button", { name: "내 냉장고", exact: true }).click();
+  await navigateSection(page, "pantry");
   await expect(
     page.getByRole("button", { name: "A전용재료 삭제" }),
   ).toHaveCount(0);
