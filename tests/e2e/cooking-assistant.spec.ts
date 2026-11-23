@@ -251,7 +251,7 @@ test("같은 계정 재검증·탭 복귀·생성 중 포커스에서도 대화�
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
   await expect(
     page.getByRole("button", { name: "전송", exact: true }),
-  ).toBeDisabled();
+  ).toBeEnabled(); // Background validation retains the verified UI; the chat API still checks each request.
   await expect(page.getByLabel("질문 (최대 300자)")).toHaveValue("남길 입력");
   await expect(page.locator(".assistant-answer")).toHaveCount(1);
   await expect(

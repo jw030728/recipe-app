@@ -483,3 +483,128 @@ test("계정 카드 메뉴와 프로필·백업·페이지 이동 및 공개 탐
     page.getByRole("banner").getByRole("link", { name: "로그인", exact: true }),
   ).toBeVisible();
 });
+
+test("동일 계정 느린 재검증은 단일 요청이며 입력·화면을 유지하고 만료는 비운다", async ({
+  page,
+}) => {
+  await login(page);
+  await add(page, "유지재료");
+  const input = page.getByRole("combobox", { name: "재료 추가" });
+  await input.fill("작성중입력");
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let calls = 0;
+  await page.route("**/api/user-data", async (route) => {
+    if (route.request().method() !== "GET") return route.continue();
+    calls++;
+    await gate;
+    await route.continue();
+  });
+  await page.evaluate(() => {
+    window.dispatchEvent(new Event("focus"));
+    window.dispatchEvent(new Event("focus"));
+    window.dispatchEvent(new Event("focus"));
+    window.dispatchEvent(new Event("focus"));
+    window.dispatchEvent(new Event("focus"));
+  });
+  await expect.poll(() => calls).toBe(1);
+  await expect(input).toHaveValue("작성중입력");
+  await expect(
+    page.getByRole("button", { name: "유지재료 삭제" }),
+  ).toBeVisible();
+  await expect(page.getByText("계정 확인 중", { exact: false })).toHaveCount(0);
+  await expect(page.getByText("로그인 확인 중", { exact: false })).toHaveCount(
+    0,
+  );
+  release();
+  await expect(
+    page.getByText("샘플 레시피 · 내 계정에 저장돼요"),
+  ).toBeVisible();
+  await page.unroute("**/api/user-data");
+  await page.route("**/api/user-data", (route) =>
+    route.fulfill({ status: 401, json: { message: "expired" } }),
+  );
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(
+    page.getByText("세션이 만료되었어요. 다시 로그인해 주세요."),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "유지재료 삭제" })).toHaveCount(
+    0,
+  );
+});
+
+test("나머지 화면의 여섯 너비와 보관함 세그먼트·일반 이동의 계정 조회 횟수", async ({
+  page,
+}) => {
+  await page.goto("/auth");
+  for (const width of [320, 360, 390, 430, 768, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+    const box = await page
+      .getByRole("button", { name: "이메일로 로그인", exact: true })
+      .boundingBox();
+    expect(box!.height).toBeGreaterThanOrEqual(44);
+  }
+  await login(page);
+  for (const path of [
+    "/account",
+    "/my-recipes",
+    "/recipes/community",
+    "/account/preferences",
+    "/onboarding",
+  ]) {
+    await page.goto(path);
+    for (const width of [320, 360, 390, 430, 768, 1280]) {
+      await page.setViewportSize({ width, height: 844 });
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+        `${path} at ${width}`,
+      ).toBe(true);
+      if (width === 390)
+        await page.screenshot({
+          path: `/tmp/pr24-${path.replaceAll("/", "-")}.png`,
+        });
+    }
+  }
+  await page.goto("/?view=saved");
+  await expect(
+    page.getByText("샘플 레시피 · 내 계정에 저장돼요"),
+  ).toBeVisible();
+  let calls = 0;
+  page.on("request", (request) => {
+    if (
+      new URL(request.url()).pathname === "/api/user-data" &&
+      request.method() === "GET"
+    )
+      calls++;
+  });
+  const started = Date.now();
+  await page
+    .getByRole("navigation", { name: "보관함 메뉴" })
+    .getByRole("link", { name: /내가 작성한 레시피/ })
+    .click();
+  await expect(
+    page.getByRole("button", { name: "새 레시피 작성" }),
+  ).toBeVisible();
+  await page
+    .getByRole("navigation", { name: "보관함 메뉴" })
+    .getByRole("link", { name: /저장한 레시피/ })
+    .click();
+  await expect(
+    page
+      .getByRole("navigation", { name: "보관함 메뉴" })
+      .getByRole("link", { name: /저장한 레시피/ }),
+  ).toHaveAttribute("aria-current", "page");
+  expect(calls).toBe(0);
+  console.log(
+    `PR24 internal library roundtrip: ${Date.now() - started}ms; account GET=${calls} (local fixture/Playwright, not device latency)`,
+  );
+});

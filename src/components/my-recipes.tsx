@@ -44,12 +44,14 @@ import { formatIngredientQuantity } from "@/features/recipes/measurement";
 import type { IngredientUnit } from "@/features/recipes/types";
 import { heatLabels } from "@/features/recipes/presentation";
 import "./my-recipes.css";
+import { LibraryNavigation } from "./library-navigation";
 const dictionary = createIngredientDictionary(localIngredients);
 export function MyRecipes() {
   const account = useAccount();
   return (
     <main className="my-recipes">
       <Link href="/">← 레시피 탐색</Link>
+      <LibraryNavigation authored />
       <h1>나만의 레시피</h1>
       <p>
         레시피는 처음에는 비공개예요. 원하는 레시피만 직접 공개할 수 있어요.

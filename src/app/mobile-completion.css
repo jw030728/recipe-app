@@ -1,0 +1,194 @@
+/* Remaining screens share PR #21 tokens without changing form or data behavior. */
+.library-segments {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding: 6px;
+  background: var(--surface-selected);
+  border-radius: var(--radius-card);
+}
+.library-segments > a.ui-card {
+  min-width: 0;
+  min-height: 64px;
+  padding: 12px;
+  border-color: transparent;
+  background: transparent;
+  border-radius: var(--radius-control);
+}
+.library-segments > a[aria-current="page"] {
+  background: var(--surface-card);
+  border-color: var(--color-brand);
+  box-shadow: 0 2px 8px #29362b0a;
+}
+.library-segments span {
+  font-size: 14px;
+}
+:is(.account-page, .preferences-page, .my-recipes, .community-page) {
+  min-width: 0;
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+:is(.account-page, .preferences-page, .my-recipes, .community-page)
+  :is(button, select) {
+  min-height: 44px;
+  min-width: 44px;
+  border-radius: var(--radius-control);
+}
+:is(.account-page, .preferences-page, .my-recipes, .community-page)
+  :is(input:not([type="checkbox"]), textarea, select) {
+  font-size: 16px;
+  scroll-margin-block: 100px;
+  border-radius: var(--radius-control);
+}
+:is(.account-page, .preferences-page, .my-recipes, .community-page)
+  :is(.form-hint, .account-intro, .preference-intro) {
+  color: var(--color-text-secondary);
+  font-size: 14px;
+  line-height: 1.75;
+}
+:is(.account-page, .preferences-page) :is(.account-panel, .preference-panel) {
+  background: var(--surface-card);
+  border-radius: var(--radius-card);
+  border-color: var(--color-border);
+}
+.account-dashboard .account-menu-card {
+  border-radius: var(--radius-card);
+  background: var(--surface-card);
+}
+.account-dashboard .account-menu-card small {
+  font-size: 14px;
+  color: var(--color-text-secondary);
+}
+.account-dashboard .account-menu-card > span {
+  min-width: 0;
+}
+.account-page .auth-tabs {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.account-page .auth-tabs button {
+  padding: 10px 14px;
+}
+:is(.account-page, .preferences-page, .my-recipes)
+  :is([role="alert"], .account-message, .my-notice, .form-error) {
+  font-size: 14px;
+  line-height: 1.75;
+  border-radius: var(--radius-control);
+}
+.my-recipes .my-list {
+  display: grid;
+  gap: 16px;
+}
+.my-recipes .my-list > li {
+  background: var(--surface-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  padding: 18px;
+  min-width: 0;
+}
+.my-recipes .my-list h2 {
+  font-size: 20px;
+}
+.my-recipes .my-actions {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.my-recipes .recipe-wizard {
+  background: var(--surface-card);
+  border-radius: var(--radius-card);
+}
+.my-recipes .wizard-actions {
+  gap: 8px;
+}
+.community-page .community-grid {
+  gap: 16px;
+}
+.community-page .community-visual {
+  height: auto;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+}
+.community-page .community-card {
+  border-radius: var(--radius-card);
+  border-color: var(--color-border);
+}
+.community-page .community-card-body {
+  padding: 16px;
+}
+.community-page .community-card-body h2 {
+  font-size: 20px;
+  line-height: 1.5;
+}
+.community-page .community-card-body p {
+  font-size: 14px;
+  line-height: 1.75;
+  color: var(--color-text-secondary);
+}
+.community-page nav {
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.community-page form {
+  padding: 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--surface-card);
+  gap: 12px;
+}
+.recipe-dialog .community-reactions {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.recipe-dialog .community-reactions :is(button, a) {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+.assistant-panel .assistant-question {
+  background: var(--surface-selected);
+}
+.assistant-panel .assistant-answer {
+  background: var(--surface-canvas);
+}
+.assistant-panel .assistant-actions button[type="submit"] {
+  background: var(--color-brand);
+}
+@media (max-width: 767px) {
+  :is(.account-page, .preferences-page, .my-recipes, .community-page) {
+    padding-inline: 16px;
+    padding-bottom: max(28px, env(safe-area-inset-bottom, 0px));
+  }
+  :is(.account-page, .preferences-page) :is(.account-panel, .preference-panel) {
+    padding: 20px 16px;
+  }
+  .library-segments > a.ui-card {
+    padding: 10px 8px;
+  }
+  .library-segments strong {
+    font-size: 14px;
+  }
+  .library-segments span {
+    font-size: 12px;
+    line-height: 1.6;
+  }
+  .community-page .community-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .community-page form > label {
+    flex-basis: 100%;
+    min-width: 0;
+  }
+  .community-page form button {
+    width: 100%;
+  }
+  .my-recipes .my-list > li {
+    padding: 16px;
+  }
+}
+:is(.account-page, .preferences-page, .my-recipes, .community-page) > a,
+.account-page .account-home {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-block: 8px;
+}
