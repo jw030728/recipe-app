@@ -41,7 +41,7 @@ test("기본 화면은 모바일부터 데스크톱까지 가로 넘침 없이 �
 test("제목/재료 검색, 종류 필터, 검색 결과 없음이 동작한다", async ({
   page,
 }) => {
-  await page.goto("/");
+  await page.goto("/?view=recipes");
   const search = page.getByRole("searchbox", { name: "레시피 또는 재료 검색" });
   await search.fill("토마토");
   await expect(page.getByRole("article")).toHaveCount(2);

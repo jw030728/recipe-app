@@ -439,7 +439,7 @@ test("계정 카드 메뉴와 프로필·백업·페이지 이동 및 공개 탐
   const explore = page.getByRole("link", { name: "공개 레시피 둘러보기" });
   await expect(explore).toHaveCount(1);
   await expect(explore).toBeVisible();
-  const greeting = page.locator(".greeting");
+  const greeting = page.locator(".home-quick-links");
   await expect(
     greeting.getByRole("link", { name: "공개 레시피 둘러보기" }),
   ).toBeVisible();

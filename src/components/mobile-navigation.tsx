@@ -1,7 +1,7 @@
 "use client";
 import { Suspense, useEffect, useRef } from "react";
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname } from "next/navigation";
 import {
   Home,
   BookOpen,
@@ -9,6 +9,10 @@ import {
   Bookmark,
   UserRound,
 } from "lucide-react";
+import {
+  navigateHome,
+  useHomeLocation,
+} from "@/features/navigation/home-location";
 import { mobileSection } from "@/features/navigation/mobile";
 import "./mobile-navigation.css";
 const items = [
@@ -27,7 +31,8 @@ export function MobileNavigation() {
 }
 function Navigation() {
   const path = usePathname();
-  const search = useSearchParams();
+  const locationKey = useHomeLocation();
+  const search = new URLSearchParams(locationKey.split("?")[1]);
   const active = mobileSection(path, search.get("view"));
   const shell = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -61,6 +66,19 @@ function Navigation() {
             key={id}
             href={href}
             prefetch={false}
+            onClick={(e) => {
+              if (
+                e.button === 0 &&
+                !e.metaKey &&
+                !e.ctrlKey &&
+                !e.shiftKey &&
+                !e.altKey &&
+                navigateHome(href)
+              ) {
+                e.preventDefault();
+                window.scrollTo({ top: 0, behavior: "instant" });
+              }
+            }}
             aria-current={active === id ? "page" : undefined}
           >
             <Icon size={22} aria-hidden="true" />
