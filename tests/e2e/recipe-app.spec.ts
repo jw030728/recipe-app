@@ -63,6 +63,12 @@ test("저장한 레시피가 새로고침 후에도 유지되고 해제할 수 �
     .click();
   await navigateSection(page, "saved");
   await expect(page.getByRole("article")).toHaveCount(1);
+  expect(
+    await page
+      .locator(".recipe-card h3")
+      .first()
+      .evaluate((el) => parseFloat(getComputedStyle(el).fontSize)),
+  ).toBeGreaterThanOrEqual(17);
   await page.reload();
   await navigateSection(page, "saved");
   await expect(page.getByRole("article")).toHaveCount(1);
