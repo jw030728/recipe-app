@@ -36,15 +36,19 @@ export function useSummaries(ids: string[]) {
     );
     reader.current = request;
     const load = () => void request.refresh();
+    const changed = () => {
+      request.invalidate();
+      load();
+    };
     load();
     window.addEventListener("focus", load);
-    window.addEventListener("hankki:reactions-changed", load);
+    window.addEventListener("hankki:reactions-changed", changed);
     const timer = setInterval(load, 30000);
     return () => {
       request.invalidate();
       clearInterval(timer);
       window.removeEventListener("focus", load);
-      window.removeEventListener("hankki:reactions-changed", load);
+      window.removeEventListener("hankki:reactions-changed", changed);
     };
   }, [key, list, verified]);
   return {
