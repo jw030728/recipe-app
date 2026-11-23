@@ -43,6 +43,7 @@ function InteractionPanel({
     [busy, setBusy] = useState(false);
   const reader = useRef<LatestRequest<InteractionState> | null>(null);
   const writing = useRef(false);
+  const [pendingAction, setPendingAction] = useState("");
   const mounted = useRef(false);
   useEffect(() => {
     mounted.current = true;
@@ -81,8 +82,28 @@ function InteractionPanel({
   async function write(action: string, comment?: string) {
     if (writing.current || !mounted.current) return;
     writing.current = true;
+    setPendingAction(action);
     reader.current?.invalidate();
     setBusy(true);
+    const before = state;
+    if (state && ["like", "unlike", "save", "unsave"].includes(action)) {
+      setState({
+        ...state,
+        liked:
+          action === "like" ? true : action === "unlike" ? false : state.liked,
+        likes: Math.max(
+          0,
+          state.likes +
+            (action === "like" && !state.liked
+              ? 1
+              : action === "unlike" && state.liked
+                ? -1
+                : 0),
+        ),
+        saved:
+          action === "save" ? true : action === "unsave" ? false : state.saved,
+      });
+    }
     let failure = "";
     try {
       const r = await fetch("/api/community/interactions", {
@@ -93,10 +114,9 @@ function InteractionPanel({
       if (!r.ok)
         throw Error("처리하지 못했어요. 로그인과 공개 상태를 확인해 주세요.");
       if (!mounted.current) return;
-      if (action === "save" || action === "unsave")
-        window.dispatchEvent(new Event("hankki:saved-changed"));
       if (action === "comment") setBody("");
     } catch {
+      if (mounted.current) setState(before);
       failure =
         "처리 결과를 확인하지 못했어요. 로그인과 공개 상태를 확인한 뒤 다시 시도해 주세요.";
     } finally {
@@ -105,6 +125,9 @@ function InteractionPanel({
         await reader.current?.refresh();
         if (mounted.current) {
           if (failure) setMessage(failure);
+          window.dispatchEvent(new Event("hankki:reactions-changed"));
+          if (action === "save" || action === "unsave")
+            window.dispatchEvent(new Event("hankki:saved-changed"));
           setBusy(false);
         }
       }
@@ -116,6 +139,9 @@ function InteractionPanel({
   return (
     <section className="community-reactions" aria-label="레시피 반응과 댓글">
       <h3>함께 요리해요</h3>
+      {busy && (
+        <p role="status">서버에 반영 중이에요. 아직 완료되지 않았어요.</p>
+      )}
       {state ? (
         <>
           {!state.ownRecipe && (
@@ -131,7 +157,14 @@ function InteractionPanel({
                     : void write(state.saved ? "unsave" : "save")
                 }
               >
-                {state.saved ? "✓ 저장됨 · 저장 해제" : "＋ 내 레시피에 저장"}
+                {busy &&
+                (pendingAction === "save" || pendingAction === "unsave")
+                  ? state.saved
+                    ? "저장 선택 · 확인 중"
+                    : "저장 해제 · 확인 중"
+                  : state.saved
+                    ? "✓ 저장됨 · 저장 해제"
+                    : "＋ 내 레시피에 저장"}
               </button>
               {owner === "guest" && message.includes("로그인하면") && (
                 <p role="status">
@@ -139,7 +172,7 @@ function InteractionPanel({
                   <Link href={authHref}>로그인하기</Link>
                 </p>
               )}
-              {state.saved && (
+              {state.saved && !busy && (
                 <p>메인페이지의 ‘저장한 레시피’에서 다시 볼 수 있어요.</p>
               )}
             </div>
@@ -155,6 +188,7 @@ function InteractionPanel({
                   aria-pressed={state.liked}
                   onClick={() => void write(state.liked ? "unlike" : "like")}
                 >
+                  <span aria-hidden="true">{state.liked ? "♥" : "♡"}</span>{" "}
                   {state.liked ? "좋아요 취소" : "좋아요"}
                 </button>
               </>

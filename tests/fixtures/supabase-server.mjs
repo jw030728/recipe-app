@@ -277,6 +277,21 @@ const server = http.createServer(async (req, res) => {
       );
     return send(200, null);
   }
+  if (url.pathname === "/rest/v1/rpc/community_summaries") {
+    return send(
+      200,
+      [...new Set(body.p_ids)]
+        .map((id) => recipes.get(id))
+        .filter((r) => r?.visibility === "public")
+        .map((r) => ({
+          id: r.id,
+          likes: [...likes].filter((k) => k.endsWith(":" + r.id)).length,
+          liked: likes.has(current?.id + ":" + r.id),
+          saved: saves.has(current?.id + ":" + r.id),
+          ownRecipe: r.user_id === current?.id,
+        })),
+    );
+  }
   if (url.pathname === "/rest/v1/rpc/community_state") {
     const r = recipes.get(body.p_id);
     if (r?.visibility !== "public") return send(200, null);
