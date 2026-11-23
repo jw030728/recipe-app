@@ -616,3 +616,188 @@ test("댓글 페이지를 바꾸면 이전 페이지의 늦은 응답을 버린�
   await panel.getByRole("button", { name: "이전 댓글", exact: true }).click();
   await expect(panel.getByText("첫 페이지 0", { exact: true })).toBeVisible();
 });
+
+test("24개 카드 요약은 배치 조회하고 겹치는 포커스 요청을 합친다", async ({
+  page,
+}) => {
+  const owner = await login(page);
+  await Promise.all(
+    Array.from({ length: 24 }, async (_, i) => {
+      const r = await create(page, owner, `배치 요리 ${i}`);
+      await visibility(page, owner, r);
+    }),
+  );
+  let batches = 0,
+    details = 0;
+  let release!: () => void;
+  const gate = new Promise<void>((r) => {
+    release = r;
+  });
+  await page.route("**/api/community/summary?*", async (route) => {
+    batches++;
+    if (batches === 2) await gate;
+    await route.continue();
+  });
+  page.on("request", (r) => {
+    const u = new URL(r.url());
+    if (
+      u.pathname === "/api/community/interactions" &&
+      u.searchParams.has("id")
+    )
+      details++;
+  });
+  await page.goto("/recipes/community");
+  await expect(page.locator('[aria-label="좋아요 수"]')).toHaveCount(24);
+  await expect
+    .poll(
+      async () =>
+        await page.locator('[aria-label="좋아요 수"]').allTextContents(),
+    )
+    .toEqual(Array(24).fill("♡ 0"));
+  expect(batches).toBe(1);
+  expect(details).toBe(0);
+  await page.evaluate(() => {
+    window.dispatchEvent(new Event("focus"));
+    window.dispatchEvent(new Event("focus"));
+  });
+  await expect.poll(() => batches).toBe(2);
+  expect(details).toBe(0);
+  release();
+  console.log(
+    `PR26 24 cards: initial=1; overlapping two focus total=${batches}; detail reads=${details}`,
+  );
+  batches = 0;
+  await page.reload();
+  await expect
+    .poll(
+      async () =>
+        await page.locator('[aria-label="좋아요 수"]').allTextContents(),
+    )
+    .toEqual(Array(24).fill("♡ 0"));
+  expect(batches).toBe(1);
+  for (let i = 0; i < 2; i++) {
+    const response = page.waitForResponse(
+      (r) => new URL(r.url()).pathname === "/api/community/summary",
+    );
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await (await response).finished();
+    await page.waitForTimeout(100); // Separate completed focus checks in the measurement.
+  }
+  expect(batches).toBe(3);
+  expect(details).toBe(0);
+  console.log(`PR26 24 cards: separate completed two focus total=${batches}`);
+});
+
+test("좋아요·저장은 지연 중 즉시 표시하고 실패 시 복원한다", async ({
+  page,
+}) => {
+  const a = await login(page);
+  const row = await visibility(page, a, await create(page, a));
+  await login(page, "b@hankki.test");
+  await page.goto(`/recipes/community/${row.id}`);
+  const panel = page.getByRole("region", { name: "레시피 반응과 댓글" });
+  await expect(
+    panel.getByRole("button", { name: "좋아요", exact: true }),
+  ).toBeEnabled();
+  let release!: () => void;
+  let gate = new Promise<void>((r) => {
+    release = r;
+  });
+  let fail = false,
+    posts = 0;
+  await page.route("**/api/community/interactions", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    posts++;
+    await gate;
+    if (fail) await route.fulfill({ status: 503, json: {} });
+    else await route.continue();
+  });
+  const start = Date.now();
+  await panel
+    .getByRole("button", { name: "좋아요", exact: true })
+    .evaluate((el: HTMLButtonElement) => {
+      el.click();
+      el.click();
+    });
+  await expect(
+    panel.getByRole("button", { name: "좋아요 취소", exact: true }),
+  ).toBeDisabled();
+  await expect(panel.getByText("좋아요 1개", { exact: true })).toBeVisible();
+  await expect(
+    panel.getByText("서버에 반영 중이에요. 아직 완료되지 않았어요."),
+  ).toBeVisible();
+  console.log(
+    `PR26 like optimistic visible=${Date.now() - start}ms; server held`,
+  );
+  release();
+  await expect(
+    panel.getByRole("button", { name: "좋아요 취소", exact: true }),
+  ).toBeEnabled();
+  expect(posts).toBe(1);
+  gate = new Promise<void>((r) => {
+    release = r;
+  });
+  fail = true;
+  const saveStart = Date.now();
+  await panel
+    .getByRole("button", { name: "＋ 내 레시피에 저장", exact: true })
+    .click();
+  await expect(
+    panel.getByRole("button", { name: "저장 선택 · 확인 중", exact: true }),
+  ).toBeDisabled();
+  console.log(
+    `PR26 save optimistic visible=${Date.now() - saveStart}ms; server held`,
+  );
+  release();
+  await expect(
+    panel.getByRole("button", { name: "＋ 내 레시피에 저장", exact: true }),
+  ).toBeEnabled();
+  await expect(
+    panel.getByRole("button", { name: "다시 시도", exact: true }),
+  ).toBeVisible();
+  expect(posts).toBe(2);
+});
+
+test("버튼 반응 측정: POST 500ms·재조회 200ms 지연", async ({ page }) => {
+  const a = await login(page);
+  const row = await visibility(page, a, await create(page, a));
+  await login(page, "b@hankki.test");
+  await page.goto(`/recipes/community/${row.id}`);
+  const panel = page.getByRole("region", { name: "레시피 반응과 댓글" });
+  await expect(
+    panel.getByRole("button", { name: "좋아요", exact: true }),
+  ).toBeEnabled();
+  await page.route("**/api/community/interactions*", async (route) => {
+    await new Promise((r) =>
+      setTimeout(r, route.request().method() === "POST" ? 500 : 200),
+    );
+    await route.continue();
+  });
+  for (const name of ["좋아요", "＋ 내 레시피에 저장"]) {
+    const result = await panel
+      .getByRole("button", { name, exact: true })
+      .evaluate(
+        (el: HTMLButtonElement) =>
+          new Promise<{ visible: number; settled: number }>(
+            (resolve, reject) => {
+              const start = performance.now();
+              let visible = 0;
+              el.click();
+              const check = () => {
+                const now = performance.now();
+                if (!visible && el.getAttribute("aria-pressed") === "true")
+                  visible = now - start;
+                if (visible && !el.disabled)
+                  return resolve({ visible, settled: now - start });
+                if (now - start > 10000) return reject(Error("sync timeout"));
+                requestAnimationFrame(check);
+              };
+              requestAnimationFrame(check);
+            },
+          ),
+      );
+    console.log(
+      `PR26 timing ${name}: ${JSON.stringify(result)} (local delayed fixture, rAF DOM observation)`,
+    );
+  }
+});

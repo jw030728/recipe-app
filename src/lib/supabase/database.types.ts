@@ -98,6 +98,10 @@ export type Database = {
     };
     Views: { [_ in never]: never };
     Functions: {
+      community_summaries: {
+        Args: { p_ids: string[] };
+        Returns: import("@/features/community/use-summaries").Summary[];
+      };
       community_state: {
         Args: { p_id: string; p_offset?: number };
         Returns:

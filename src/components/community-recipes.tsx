@@ -1,5 +1,5 @@
 "use client";
-import { CommunityInteractions } from "./community-interactions";
+import { useSummaries } from "@/features/community/use-summaries";
 import Link from "next/link";
 import Image from "next/image";
 import { useEffect, useState } from "react";
@@ -28,6 +28,7 @@ export function CommunityRecipes() {
     [loading, setLoading] = useState(true),
     [error, setError] = useState(""),
     [retry, setRetry] = useState(0);
+  const summaries = useSummaries(data.map((row) => row.id));
   useEffect(() => {
     const controller = new AbortController();
     let live = true;
@@ -102,6 +103,11 @@ export function CommunityRecipes() {
         </label>
         <button type="submit">검색</button>
       </form>
+      {summaries.error && (
+        <p role="alert">
+          {summaries.error} <button onClick={summaries.retry}>다시 시도</button>
+        </p>
+      )}
       {loading ? (
         <p role="status">공개 레시피를 불러오는 중…</p>
       ) : error ? (
@@ -112,36 +118,50 @@ export function CommunityRecipes() {
         <p>조건에 맞는 공개 레시피가 없어요.</p>
       ) : (
         <ul className="community-grid">
-          {data.map((row) => (
-            <li key={row.id}>
-              <Link
-                href={`/recipes/community/${row.id}`}
-                prefetch={false}
-                className="community-card"
-              >
-                <div className="community-visual">
-                  {row.public_photo_path ? (
-                    <Image
-                      unoptimized
-                      width={480}
-                      height={280}
-                      src={`/api/community/photo?id=${row.id}`}
-                      alt={`${row.document.title} 대표 사진`}
-                    />
-                  ) : (
-                    <DishIllustration kind="rice" />
-                  )}
-                </div>
-                <div className="community-card-body">
-                  <span>{row.document.category}</span>
-                  <h2>{row.document.title}</h2>
-                  <p>{row.document.description}</p>
-                  <p>작성자 · {row.author_name}</p>
-                  <CommunityInteractions compact id={row.id} />
-                </div>
-              </Link>
-            </li>
-          ))}
+          {data
+            .filter(
+              (row) =>
+                !summaries.ready || summaries.rows.some((s) => s.id === row.id),
+            )
+            .map((row) => (
+              <li key={row.id}>
+                <Link
+                  href={`/recipes/community/${row.id}`}
+                  prefetch={false}
+                  className="community-card"
+                >
+                  <div className="community-visual">
+                    {row.public_photo_path ? (
+                      <Image
+                        unoptimized
+                        width={480}
+                        height={280}
+                        src={`/api/community/photo?id=${row.id}`}
+                        alt={`${row.document.title} 대표 사진`}
+                      />
+                    ) : (
+                      <DishIllustration kind="rice" />
+                    )}
+                  </div>
+                  <div className="community-card-body">
+                    <span>{row.document.category}</span>
+                    <h2>{row.document.title}</h2>
+                    <p>{row.document.description}</p>
+                    <p>작성자 · {row.author_name}</p>
+                    <span aria-label="좋아요 수">
+                      {summaries.rows.find((s) => s.id === row.id)?.liked
+                        ? "♥"
+                        : "♡"}{" "}
+                      {summaries.rows.find((s) => s.id === row.id)?.likes ??
+                        "—"}
+                    </span>
+                    {summaries.rows.find((s) => s.id === row.id)?.saved && (
+                      <small aria-label="저장 상태"> · 저장됨</small>
+                    )}
+                  </div>
+                </Link>
+              </li>
+            ))}
         </ul>
       )}
       <nav aria-label="공개 레시피 페이지">

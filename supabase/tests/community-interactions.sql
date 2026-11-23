@@ -1,6 +1,6 @@
 begin;
 create function pg_temp.ok(b boolean,label text) returns void language plpgsql as $$begin if b is distinct from true then raise exception 'FAIL %',label;end if;raise notice 'PASS: %',label;end$$;
-create function pg_temp.denied(q text,label text) returns void language plpgsql as $$begin begin execute q;exception when insufficient_privilege or check_violation or unique_violation then raise notice 'PASS: %',label;return;end;raise exception 'FAIL %',label;end$$;
+create function pg_temp.denied(q text,label text) returns void language plpgsql as $$begin begin execute q;exception when insufficient_privilege or check_violation or unique_violation or invalid_parameter_value then raise notice 'PASS: %',label;return;end;raise exception 'FAIL %',label;end$$;
 insert into auth.users values('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
 insert into public.user_recipes(id,user_id,document) values('cccccccc-cccc-4ccc-8ccc-cccccccccccc','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','{"title":"test","description":"","category":"한식","base_servings":1,"minutes":"10","difficulty":"초보","ingredients":[{"name":"달걀","quantity":"1","unit":"개","cupMl":"","preparation":"","optional":false}],"steps":[{"description":"익힌다","minutes":"","heat":"off","doneness":"","caution":""}]}');
 update public.user_recipes set visibility='public';
@@ -16,8 +16,15 @@ select public.community_write('cccccccc-cccc-4ccc-8ccc-cccccccccccc','comment','
 select pg_temp.denied($q$select public.community_write('cccccccc-cccc-4ccc-8ccc-cccccccccccc','comment','   ')$q$,'blank comment rejected');
 select pg_temp.denied($q$select public.community_write('cccccccc-cccc-4ccc-8ccc-cccccccccccc','comment',repeat('a',1001))$q$,'long comment rejected');
 select pg_temp.denied($q$insert into public.recipe_likes(user_id,recipe_id) values('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','cccccccc-cccc-4ccc-8ccc-cccccccccccc')$q$,'forged owner rejected');
+select pg_temp.ok((public.community_summaries(array['cccccccc-cccc-4ccc-8ccc-cccccccccccc']::uuid[])->0->>'liked')::boolean,'batch own like');
+select pg_temp.ok((public.community_summaries(array['cccccccc-cccc-4ccc-8ccc-cccccccccccc']::uuid[])->0->>'saved')::boolean,'batch own save');
+select pg_temp.ok(not (public.community_summaries(array['cccccccc-cccc-4ccc-8ccc-cccccccccccc']::uuid[])->0 ? 'comments'),'batch excludes comments');
+select pg_temp.denied($q$select public.community_summaries(array_fill('cccccccc-cccc-4ccc-8ccc-cccccccccccc'::uuid,array[25]))$q$,'batch limit');
 set local role anon;
 select set_config('request.jwt.claim.sub','',true);
+select pg_temp.ok(not (public.community_summaries(array['cccccccc-cccc-4ccc-8ccc-cccccccccccc']::uuid[])->0->>'liked')::boolean,'batch anonymous no personal like');
+select pg_temp.ok(not (public.community_summaries(array['cccccccc-cccc-4ccc-8ccc-cccccccccccc']::uuid[])->0->>'saved')::boolean,'batch anonymous no personal save');
+
 select pg_temp.ok((public.community_state('cccccccc-cccc-4ccc-8ccc-cccccccccccc')->>'likes')::int=1,'anonymous aggregate');
 select pg_temp.ok(public.community_state('cccccccc-cccc-4ccc-8ccc-cccccccccccc')::text not like '%bbbbbbbb%','no user UUID in response');
 select pg_temp.denied('select * from public.recipe_comments','raw comments hidden');
@@ -27,11 +34,13 @@ select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
 delete from public.recipe_comments;
 select pg_temp.ok(jsonb_array_length(public.community_state('cccccccc-cccc-4ccc-8ccc-cccccccccccc')->'comments')=1,'recipe owner cannot delete B comment');
 select pg_temp.ok((select count(*)=0 from public.saved_community_recipes()),'saved accounts isolated');
+select pg_temp.ok(not (public.community_summaries(array['cccccccc-cccc-4ccc-8ccc-cccccccccccc']::uuid[])->0->>'liked')::boolean and not (public.community_summaries(array['cccccccc-cccc-4ccc-8ccc-cccccccccccc']::uuid[])->0->>'saved')::boolean,'batch A cannot see B personal flags');
 update public.user_recipes set visibility='private';
 select pg_temp.ok(public.community_state('cccccccc-cccc-4ccc-8ccc-cccccccccccc') is null,'private interaction hidden');
 set local role authenticated;
 select set_config('request.jwt.claim.sub','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',true);
 select pg_temp.ok((select count(*)=0 from public.saved_community_recipes()),'private saved content hidden');
+select pg_temp.ok(jsonb_array_length(public.community_summaries(array['cccccccc-cccc-4ccc-8ccc-cccccccccccc']::uuid[]))=0,'batch private hidden');
 select pg_temp.denied($q$select public.community_write('cccccccc-cccc-4ccc-8ccc-cccccccccccc','like')$q$,'private write blocked');
 reset role;
 update public.user_recipes set visibility='public';
@@ -49,4 +58,5 @@ select public.community_write('cccccccc-cccc-4ccc-8ccc-cccccccccccc','like');
 reset role;
 delete from public.user_recipes;
 select pg_temp.ok((select count(*)=0 from public.recipe_comments) and (select count(*)=0 from public.recipe_likes) and (select count(*)=0 from public.community_saves),'deletion cascades all interactions');
+select pg_temp.ok(jsonb_array_length(public.community_summaries(array['cccccccc-cccc-4ccc-8ccc-cccccccccccc']::uuid[]))=0,'batch deleted hidden');
 rollback;
