@@ -981,6 +981,10 @@ test("PR27 계정 변경은 미전송 의도를 폐기하고 이전 사용자 �
   const gate = new Promise<void>((r) => {
     release = r;
   });
+  let acknowledged!: () => void;
+  const ack = new Promise<void>((r) => {
+    acknowledged = r;
+  });
   let writes = 0;
   let committed = false;
   await page.route("**/api/community/interactions", async (route) => {
@@ -989,7 +993,12 @@ test("PR27 계정 변경은 미전송 의도를 폐기하고 이전 사용자 �
     const response = await route.fetch();
     committed = true;
     await gate;
-    await route.fulfill({ response });
+    try {
+      await route.fulfill({ response });
+    } catch {
+    } finally {
+      acknowledged();
+    }
   });
   await panel
     .getByRole("button", { name: "좋아요", exact: true })
@@ -1003,13 +1012,8 @@ test("PR27 계정 변경은 미전송 의도를 폐기하고 이전 사용자 �
   await login(other, "a@hankki.test");
   await page.bringToFront();
   await expect(panel.locator(".public-save-button")).toHaveCount(0);
-  const response = page.waitForResponse(
-    (r) =>
-      new URL(r.url()).pathname === "/api/community/interactions" &&
-      r.request().method() === "POST",
-  );
   release();
-  await (await response).finished();
+  await ack; // A committed write can outlive an aborted browser response after identity changes.
   await page.goto(`/recipes/community/${row.id}`);
   await expect(
     page.getByRole("button", { name: "좋아요", exact: true }),
