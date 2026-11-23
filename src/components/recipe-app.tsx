@@ -1,12 +1,16 @@
 "use client";
 
-import { useCallback, useMemo, useState, useEffect, Suspense } from "react";
+import { useCallback, useMemo, useState, useEffect } from "react";
 import { recipeReturn } from "@/features/auth/recipe-return";
 import type { ServingSelection } from "@/features/recipes/servings";
 import { useSavedCommunity } from "@/features/community/use-saved-community";
 import { toRecipe } from "@/features/my-recipes/domain";
 import { homeView, type HomeView } from "@/features/navigation/mobile";
-import { useSearchParams, useRouter } from "next/navigation";
+import {
+  useHomeLocation,
+  navigateHome,
+} from "@/features/navigation/home-location";
+import { useRouter } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
 import { useAccount } from "./account-provider";
@@ -57,6 +61,8 @@ import type {
   IngredientDictionary,
 } from "@/features/ingredients/types";
 
+import "./home-explore.css";
+
 type View = HomeView;
 const categories: (RecipeCategory | "전체")[] = [
   "전체",
@@ -78,13 +84,6 @@ export function RecipeApp(props: RecipeAppProps) {
   return <RecipeAppContent key={account.identity ?? "guest"} {...props} />;
 }
 
-function HomeViewRoute({ onChange }: { onChange: (view: View) => void }) {
-  const params = useSearchParams();
-  const view = homeView(params.get("view"));
-  // A tiny URL bridge keeps the main recipe screen server-renderable.
-  useEffect(() => onChange(view), [view, onChange]);
-  return null;
-}
 function RecipeAppContent({ recipes, ingredients }: RecipeAppProps) {
   const account = useAccount();
   const guest = account.status === "guest";
@@ -105,7 +104,10 @@ function RecipeAppContent({ recipes, ingredients }: RecipeAppProps) {
     (values: string[]) => canonicalizeIngredientNames(values, dictionary),
     [dictionary],
   );
-  const [view, setView] = useState<View>("home");
+  const locationKey = useHomeLocation();
+  const view = homeView(
+    new URLSearchParams(locationKey.split("?")[1]).get("view"),
+  );
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<RecipeCategory | "전체">("전체");
   const [recommended, setRecommended] = useState(false);
@@ -186,17 +188,9 @@ function RecipeAppContent({ recipes, ingredients }: RecipeAppProps) {
     ? recommendRecipes(filtered, pantry.value, dictionary)
     : filtered;
 
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- Keep existing filter reset behavior when entering a section through its URL.
-    setQuery("");
-    setCategory("전체");
-    setNotice("");
-  }, [view]);
   function navigate(next: View) {
-    setView(next);
-    router.push(next === "home" ? "/" : `/?view=${next}`, { scroll: false });
-    setQuery("");
-    setCategory("전체");
+    const href = next === "home" ? "/" : `/?view=${next}`;
+    if (!navigateHome(href)) router.push(href, { scroll: false });
     setNotice("");
   }
 
@@ -267,11 +261,58 @@ function RecipeAppContent({ recipes, ingredients }: RecipeAppProps) {
     setNotice(`${name} 재료를 삭제했어요.`);
   }
 
+  const searchControl = (
+    <form
+      className="recipe-controls"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (view === "home") navigate("recipes");
+      }}
+    >
+      <label className="search-box">
+        <Search size={19} />
+        <span className="sr-only">레시피 또는 재료 검색</span>
+        <input
+          type="search"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder="요리 이름이나 재료를 검색해 보세요"
+        />
+        {query && (
+          <button
+            type="button"
+            className="search-clear"
+            aria-label="검색어 지우기"
+            onClick={() => setQuery("")}
+          >
+            <X size={18} />
+          </button>
+        )}
+      </label>
+      {view === "home" && (
+        <button className="ui-button" type="submit">
+          검색
+        </button>
+      )}
+      {view !== "home" && (
+        <button
+          type="button"
+          className={`sort-button ${recommended ? "selected" : ""}`}
+          aria-pressed={recommended}
+          onClick={() => setRecommended(!recommended)}
+        >
+          {recommended ? (
+            <ArrowDownWideNarrow size={17} />
+          ) : (
+            <SlidersHorizontal size={17} />
+          )}
+          <span>{recommended ? "재료 일치순" : "기본 순서"}</span>
+        </button>
+      )}
+    </form>
+  );
   return (
-    <div className="app-shell">
-      <Suspense fallback={null}>
-        <HomeViewRoute onChange={setView} />
-      </Suspense>
+    <div className="app-shell" data-view={view}>
       <a href="#main" className="skip-link">
         본문으로 바로가기
       </a>
@@ -356,6 +397,67 @@ function RecipeAppContent({ recipes, ingredients }: RecipeAppProps) {
       )}
 
       <main id="main" className="main-content">
+        {(pantry.storageError || saved.storageError) && (
+          <p role="alert" className="storage-warning">
+            브라우저에 저장할 수 없어 이번 방문에서만 변경 내용이 유지돼요.
+          </p>
+        )}
+
+        {view === "home" && (
+          <>
+            <section className="home-welcome greeting">
+              <h1>
+                오늘도, 잘 챙겨 먹어요<span className="text-orange">.</span>
+              </h1>
+              <p>나를 위한 맛있는 시간, 한끼와 함께 시작해요.</p>
+            </section>
+            {searchControl}
+            {category !== "전체" && (
+              <p className="home-filter-note">
+                선택한 종류: {category}
+                <button onClick={() => setCategory("전체")}>
+                  카테고리 초기화
+                </button>
+              </p>
+            )}
+            <div className="home-shortcuts" aria-label="자주 쓰는 기능">
+              <button className="ui-card" onClick={() => navigate("pantry")}>
+                <Leaf size={20} />
+                <span>
+                  <strong>내 냉장고 열어보기</strong>
+                  <small>보유 재료 {pantry.value.length}개 관리</small>
+                </span>
+              </button>
+              <button
+                className="ui-card"
+                onClick={() => {
+                  setRecommended(true);
+                  setQuery("");
+                  setCategory("전체");
+                  navigate("recipes");
+                }}
+              >
+                <Sparkles size={20} />
+                <span>
+                  <strong>냉장고 재료로 추천</strong>
+                  <small>기존 재료 일치순으로 살펴봐요</small>
+                </span>
+              </button>
+            </div>
+            <nav className="home-quick-links" aria-label="빠른 탐색">
+              <Link
+                className="community-explore-button"
+                href="/recipes/community"
+              >
+                공개 레시피 둘러보기 <ArrowRight size={15} />
+              </Link>
+              <Link href="/my-recipes" aria-label="내가 작성한 레시피">
+                나의 레시피
+              </Link>
+            </nav>
+          </>
+        )}
+
         {needsOnboarding && (
           <section
             className="onboarding-guide"
@@ -370,108 +472,6 @@ function RecipeAppContent({ recipes, ingredients }: RecipeAppProps) {
               취향 설정 시작하기
             </Link>
           </section>
-        )}
-        {(pantry.storageError || saved.storageError) && (
-          <p role="alert" className="storage-warning">
-            브라우저에 저장할 수 없어 이번 방문에서만 변경 내용이 유지돼요.
-          </p>
-        )}
-
-        {view === "home" && (
-          <>
-            <section className="greeting">
-              <div>
-                <p className="eyebrow">A LITTLE JOY, EVERY MEAL</p>
-                <h1>
-                  오늘도, 잘 챙겨 먹어요<span className="text-orange">.</span>
-                </h1>
-                <p>나를 위한 맛있는 시간, 한끼와 함께 시작해요.</p>
-                <Link
-                  className="community-explore-button"
-                  href="/recipes/community"
-                >
-                  공개 레시피 둘러보기{" "}
-                  <ArrowRight size={17} aria-hidden="true" />
-                </Link>
-              </div>
-              <span className="greeting-mark">
-                <Sprout size={33} strokeWidth={1.4} />
-              </span>
-            </section>
-            <section className="hero" aria-labelledby="hero-title">
-              <div className="hero-copy">
-                <span className="pill">
-                  <Leaf size={14} /> 냉장고에서 시작하는 요리
-                </span>
-                <h2 id="hero-title">
-                  소박한 재료가
-                  <br />
-                  <span>근사한 한 끼로.</span>
-                </h2>
-                <p>
-                  오늘은 장보기 전에 냉장고부터 열어볼까요?
-                  <br />
-                  지금 있는 재료로 만들 수 있는 요리를 찾아보세요.
-                </p>
-                <button
-                  className="primary-button"
-                  onClick={() => navigate("pantry")}
-                >
-                  내 냉장고 열어보기 <ArrowRight size={17} />
-                </button>
-                <span className="hero-footnote">
-                  작은 재료 하나도, 맛있는 가능성.
-                </span>
-              </div>
-              <div className="hero-visual">
-                <span className="decor-leaf leaf-one">
-                  <Leaf size={35} />
-                </span>
-                <span className="decor-leaf leaf-two">
-                  <Leaf size={24} />
-                </span>
-                <div className="hero-dish">
-                  <DishIllustration kind="rice" />
-                </div>
-                <div className="dish-caption">
-                  <span className="caption-icon">
-                    <ChefHat size={20} />
-                  </span>
-                  <div>
-                    <strong>반숙 달걀 김치볶음밥</strong>
-                    <span>
-                      <Clock3 size={12} /> 15분이면 충분해요
-                    </span>
-                  </div>
-                </div>
-                <span className="hero-scribble">오늘의 작은 행복</span>
-              </div>
-            </section>
-            <button
-              className="recommend-banner"
-              onClick={() => {
-                setRecommended(true);
-                setQuery("");
-                setCategory("전체");
-                document
-                  .getElementById("recipes")
-                  ?.scrollIntoView({ behavior: "smooth", block: "start" });
-              }}
-            >
-              <span className="banner-icon">
-                <Sparkles size={21} />
-              </span>
-              <span className="banner-copy">
-                <strong>내 재료에 딱 맞는 한 끼를 찾아보세요</strong>
-                <span>
-                  내 냉장고 재료 {pantry.value.length}개로 살펴보는 맞춤 레시피
-                </span>
-              </span>
-              <span className="banner-action">
-                재료로 추천받기 <ArrowRight size={17} />
-              </span>
-            </button>
-          </>
         )}
 
         {view === "pantry" ? (
@@ -613,67 +613,68 @@ function RecipeAppContent({ recipes, ingredients }: RecipeAppProps) {
                     : "A RECIPE FOR YOUR DAY"}
                 </span>
                 <h2 id="recipe-heading">
-                  {view === "saved" ? "저장한 레시피" : "오늘의 레시피"}
-                  <span className="heading-count">{source.length}</span>
+                  {view === "saved"
+                    ? "저장한 레시피"
+                    : view === "home"
+                      ? "오늘의 한끼"
+                      : "레시피 탐색"}
+                  <span
+                    className="heading-count"
+                    aria-live={view === "home" ? "polite" : undefined}
+                  >
+                    {view === "home" ? visible.length : source.length}
+                  </span>
                 </h2>
                 <p>
                   {view === "saved"
                     ? "다시 만들고 싶은 맛있는 순간을 모아두세요."
-                    : "매일의 식탁에 작은 영감을 더해보세요."}
+                    : view === "home"
+                      ? "마음에 드는 요리로 오늘의 한 끼를 시작해요."
+                      : "검색과 카테고리로 원하는 요리를 찾아보세요."}
                 </p>
               </div>
-              <span className="collection-note">
-                <ChefHat size={16} /> 집에서 만드는 소소한 행복
-              </span>
+              {view === "home" ? (
+                <button
+                  className="ui-button"
+                  onClick={() => navigate("recipes")}
+                >
+                  전체 보기 <ArrowRight size={15} />
+                </button>
+              ) : (
+                <span className="collection-note">
+                  <ChefHat size={16} /> 집에서 만드는 소소한 행복
+                </span>
+              )}
             </div>
-            <div className="recipe-controls">
-              <label className="search-box">
-                <Search size={19} />
-                <span className="sr-only">레시피 또는 재료 검색</span>
-                <input
-                  type="search"
-                  value={query}
-                  onChange={(event) => setQuery(event.target.value)}
-                  placeholder="어떤 요리, 어떤 재료가 궁금하세요?"
-                />
-              </label>
-              <button
-                className={`sort-button ${recommended ? "selected" : ""}`}
-                aria-pressed={recommended}
-                onClick={() => setRecommended(!recommended)}
-              >
-                {recommended ? (
-                  <ArrowDownWideNarrow size={17} />
-                ) : (
-                  <SlidersHorizontal size={17} />
-                )}
-                <span>{recommended ? "재료 일치순" : "기본 순서"}</span>
-              </button>
-            </div>
-            <div className="filter-row">
-              <div
-                className="category-list"
-                role="group"
-                aria-label="요리 종류"
-              >
-                {categories.map((item) => (
-                  <button
-                    key={item}
-                    aria-pressed={category === item}
-                    className={
-                      category === item ? "category active" : "category"
-                    }
-                    onClick={() => setCategory(item)}
+            {view !== "home" && searchControl}
+            {view !== "home" && (
+              <>
+                <div className="filter-row">
+                  <div
+                    className="category-list"
+                    role="group"
+                    aria-label="요리 종류"
                   >
-                    {item === "전체" && <CookingPot size={15} />}
-                    {item}
-                  </button>
-                ))}
-              </div>
-              <span className="result-count" aria-live="polite">
-                {visible.length}개의 레시피
-              </span>
-            </div>
+                    {categories.map((item) => (
+                      <button
+                        key={item}
+                        aria-pressed={category === item}
+                        className={
+                          category === item ? "category active" : "category"
+                        }
+                        onClick={() => setCategory(item)}
+                      >
+                        {item === "전체" && <CookingPot size={15} />}
+                        {item}
+                      </button>
+                    ))}
+                  </div>
+                  <span className="result-count" aria-live="polite">
+                    {visible.length}개의 레시피
+                  </span>
+                </div>
+              </>
+            )}
             {recommended && (
               <p className="recommend-explanation">
                 <Sparkles size={14} /> 보유 재료 일치율순 · 동률은 출처 참고
@@ -732,6 +733,17 @@ function RecipeAppContent({ recipes, ingredients }: RecipeAppProps) {
                     ? "아직 저장한 레시피가 없어요"
                     : "딱 맞는 레시피를 찾지 못했어요"}
                 </h3>
+                {(query || category !== "전체") && (
+                  <button
+                    className="ui-button"
+                    onClick={() => {
+                      setQuery("");
+                      setCategory("전체");
+                    }}
+                  >
+                    검색 및 필터 초기화
+                  </button>
+                )}
                 <p>
                   {view === "saved" && source.length === 0
                     ? "마음에 드는 레시피의 북마크를 눌러보세요."
@@ -740,7 +752,9 @@ function RecipeAppContent({ recipes, ingredients }: RecipeAppProps) {
                 <button
                   className="primary-button"
                   onClick={() => {
-                    navigate("home");
+                    setQuery("");
+                    setCategory("전체");
+                    navigate("recipes");
                     setRecommended(false);
                   }}
                 >
