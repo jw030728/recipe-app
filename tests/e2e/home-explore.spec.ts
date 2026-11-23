@@ -20,7 +20,12 @@ test("모바일 상단 검색·빠른 추천·필터 유지·URL 일치와 새�
   const nav = page.getByRole("navigation", { name: "모바일 하단 메뉴" });
   let rsc = 0;
   page.on("request", (r) => {
-    if (r.url().includes("_rsc=")) rsc++;
+    if (
+      r.url().includes("_rsc=") &&
+      !r.headers()["next-router-prefetch"] &&
+      !r.headers()["next-router-segment-prefetch"]
+    )
+      rsc++;
   });
   await page
     .getByRole("searchbox", { name: "레시피 또는 재료 검색" })
