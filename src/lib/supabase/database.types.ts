@@ -98,6 +98,11 @@ export type Database = {
     };
     Views: { [_ in never]: never };
     Functions: {
+      begin_recipe_import: {
+        Args: Record<string, never>;
+        Returns: { allowed: boolean; lease?: string; reason?: string };
+      };
+      end_recipe_import: { Args: { p_lease: string }; Returns: undefined };
       community_summaries: {
         Args: { p_ids: string[] };
         Returns: import("@/features/community/use-summaries").Summary[];

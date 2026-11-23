@@ -43,6 +43,7 @@ import {
 import { formatIngredientQuantity } from "@/features/recipes/measurement";
 import type { IngredientUnit } from "@/features/recipes/types";
 import { heatLabels } from "@/features/recipes/presentation";
+import { RecipeImport } from "./recipe-import";
 import "./my-recipes.css";
 import { LibraryNavigation } from "./library-navigation";
 const dictionary = createIngredientDictionary(localIngredients);
@@ -165,13 +166,15 @@ function Workspace({
   }
   function openEditor(value: NonNullable<typeof edit>) {
     setTarget(value.revision === null ? "new" : value.id);
-    baseline.current = JSON.stringify(value.draft);
+    baseline.current = JSON.stringify(
+      value.revision === null && value.draft.source ? newDraft() : value.draft,
+    );
     setStage(0);
     setErrors({});
     setPendingPhoto(undefined);
     setPhotoPreview("");
     setEdit(value);
-    setDirty(false);
+    setDirty(value.revision === null && !!value.draft.source);
     setMessage("");
     setDraftStatus("");
   }
@@ -404,7 +407,11 @@ function Workspace({
                 revision: local.revision,
                 draft: local.draft,
               });
-              baseline.current = JSON.stringify(value.draft);
+              baseline.current = JSON.stringify(
+                value.revision === null && value.draft.source
+                  ? newDraft()
+                  : value.draft,
+              );
               setTarget(local.target);
               setStage(local.stage);
               setDirty(true);
@@ -531,11 +538,19 @@ function Workspace({
               <label>
                 요리 종류 *
                 <select
+                  aria-label="요리 종류 *"
+                  aria-invalid={!!errors.category}
+                  aria-describedby={
+                    errors.category ? "error-category" : undefined
+                  }
                   value={edit.draft.category}
                   onChange={(e) =>
                     change({ ...edit.draft, category: e.target.value })
                   }
                 >
+                  {!edit.draft.category && (
+                    <option value="">확인 후 선택</option>
+                  )}
                   {[
                     "한식",
                     "일식",
@@ -548,6 +563,7 @@ function Workspace({
                     <option key={x}>{x}</option>
                   ))}
                 </select>
+                {errorFor("category")}
               </label>
               <label>
                 기준 인분 *
@@ -560,6 +576,11 @@ function Workspace({
                     })
                   }
                 >
+                  {![1, 2, 4].includes(edit.draft.base_servings) && (
+                    <option value={edit.draft.base_servings}>
+                      원본 {edit.draft.base_servings}인분
+                    </option>
+                  )}
                   {[1, 2, 4].map((x) => (
                     <option key={x} value={x}>
                       {x}인분
@@ -567,6 +588,52 @@ function Workspace({
                   ))}
                 </select>
               </label>
+              {edit.draft.source && (
+                <fieldset>
+                  <legend>가져온 레시피 출처</legend>
+                  <p>
+                    원본 인분·수량을 확인하세요. 기준 인분 변경 시 수량을 자동
+                    재작성하지 않아요. 가져온 레시피는 비공개로 보관합니다.
+                  </p>
+                  {(
+                    [
+                      ["url", "원본 URL"],
+                      ["site", "출처 사이트"],
+                      ["author", "원본 작성자"],
+                      ["yield", "원문 인분 표현"],
+                      ["prepTime", "원문 준비 시간"],
+                      ["cookTime", "원문 조리 시간"],
+                    ] as const
+                  ).map(([key, label]) => (
+                    <label key={key}>
+                      {label}
+                      <input
+                        value={edit.draft.source![key]}
+                        maxLength={
+                          key === "url"
+                            ? 2048
+                            : key === "author"
+                              ? 300
+                              : key === "site"
+                                ? 200
+                                : key === "yield"
+                                  ? 100
+                                  : 80
+                        }
+                        onChange={(e) =>
+                          change({
+                            ...edit.draft,
+                            source: {
+                              ...edit.draft.source!,
+                              [key]: e.target.value,
+                            },
+                          })
+                        }
+                      />
+                    </label>
+                  ))}
+                </fieldset>
+              )}
               <label>
                 예상 조리 시간 (분, 선택)
                 <input
@@ -587,15 +654,24 @@ function Workspace({
               <label>
                 난이도 *
                 <select
+                  aria-label="난이도 *"
+                  aria-invalid={!!errors.difficulty}
+                  aria-describedby={
+                    errors.difficulty ? "error-difficulty" : undefined
+                  }
                   value={edit.draft.difficulty}
                   onChange={(e) =>
                     change({ ...edit.draft, difficulty: e.target.value })
                   }
                 >
+                  {!edit.draft.difficulty && (
+                    <option value="">확인 후 선택</option>
+                  )}
                   {["초보", "보통", "숙련"].map((x) => (
                     <option key={x}>{x}</option>
                   ))}
                 </select>
+                {errorFor("difficulty")}
               </label>
               <section className="editor-photo" aria-label="대표 이미지 등록">
                 <h3>
@@ -1104,6 +1180,18 @@ function Workspace({
         </>
       ) : (
         <>
+          <RecipeImport
+            owner={owner}
+            existing={rows.map((r) => r.document.source?.url ?? "")}
+            onEdit={(draft) =>
+              startEditor({
+                id: crypto.randomUUID(),
+                revision: null,
+                draft,
+                photo_path: null,
+              })
+            }
+          />
           <button
             onClick={() => {
               startEditor({
@@ -1158,7 +1246,7 @@ function Workspace({
                     </Link>
                   )}
                   <button
-                    disabled={busy}
+                    disabled={busy || !!row.document.source}
                     onClick={async () => {
                       const visibility =
                         row.visibility === "public" ? "private" : "public";
@@ -1196,7 +1284,11 @@ function Workspace({
                       }
                     }}
                   >
-                    {row.visibility === "public" ? "비공개로 변경" : "공개하기"}
+                    {row.document.source
+                      ? "가져온 레시피 · 비공개 전용"
+                      : row.visibility === "public"
+                        ? "비공개로 변경"
+                        : "공개하기"}
                   </button>
                   <p>{row.document.description}</p>
                   <time>

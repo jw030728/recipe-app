@@ -113,6 +113,7 @@ try {
     "private-recipes.sql",
     "public-recipes.sql",
     "community-interactions.sql",
+    "recipe-import.sql",
   ]) {
     const result = spawnSync(
       "docker",

@@ -74,6 +74,7 @@ export interface CookingSource {
 }
 
 export interface Recipe {
+  source?: import("../recipe-import/source").ImportSource;
   id: string;
   title: string;
   description: string;

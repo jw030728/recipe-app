@@ -33,3 +33,7 @@ npm run check:supabase  # 실제 원격 Auth 설정 API의 읽기 전용 연결 
 ```
 
 Codex Node 24의 프록시 환경에서는 `NODE_USE_ENV_PROXY=1 npm run check:supabase`를 사용합니다. TLS 검증은 유지합니다. 연결 검사 성공은 Auth API의 응답·공개 키 수락만 의미하며 DB 쿼리·로그인·원격 RLS를 검증하지 않습니다. 키 누락/잘못된 키·URL은 명시적 설정 오류가 되지만 비로그인 레시피 화면의 빌드를 막지 않습니다.
+
+## URL 레시피 가져오기 (PR #28)
+
+`migrations/20261124090000_recipe_import.sql`은 출처 JSONB 검증·가져온 레시피 비공개 강제·계정별 가져오기 한도 RPC를 추가합니다. 운영 자동 적용은 하지 않습니다. 적용 순서와 제한은 [URL 레시피 가져오기](../docs/recipe-url-import.md), 읽기 전용 확인은 `tests/verify-recipe-import.sql`을 참조하세요. `tests/recipe-import.sql`은 운영에 실행하지 않는 격리 검증용입니다.

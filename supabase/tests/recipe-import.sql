@@ -1,0 +1,28 @@
+begin;
+create function pg_temp.ok(b boolean,label text) returns void language plpgsql as $$begin if b is distinct from true then raise exception 'FAIL %',label;end if;raise notice 'PASS: %',label;end$$;
+create function pg_temp.denied(q text,label text) returns void language plpgsql as $$begin begin execute q;exception when insufficient_privilege or check_violation then raise notice 'PASS: %',label;return;end;raise exception 'FAIL %',label;end$$;
+insert into auth.users values('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
+insert into public.user_recipes(id,user_id,document) values('cccccccc-cccc-4ccc-8ccc-cccccccccccc','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','{"title":"수입","description":"","category":"기타","base_servings":3,"minutes":"","difficulty":"초보","ingredients":[{"name":"달걀","quantity":"3","unit":"개","cupMl":"","preparation":"","optional":false}],"steps":[{"description":"익힌다","minutes":"","heat":"unspecified","doneness":"","caution":""}],"source":{"url":"https://example.com/recipe","site":"Example","author":"Author","yield":"3 servings","prepTime":"PT5M","cookTime":"PT10M"}}');
+select pg_temp.ok((select document->>'base_servings'='3' from public.user_recipes),'import base three preserved');
+set local role authenticated;
+select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',true);
+select pg_temp.denied($q$update public.user_recipes set visibility='public'$q$,'import publication blocked');
+select pg_temp.denied($q$update public.user_recipes set document=document-'source'$q$,'import provenance removal blocked');
+select pg_temp.denied($q$update public.user_recipes set document=document-'source',visibility='public'$q$,'remove source and publish atomically blocked');
+select pg_temp.denied($q$update public.user_recipes set document=jsonb_set(document,'{source,url}','"javascript:alert(1)"')$q$,'unsafe provenance URL blocked');
+select pg_temp.denied('select * from public.recipe_import_limits','raw limits hidden');
+do $$declare r jsonb;begin
+ r:=public.begin_recipe_import();perform pg_temp.ok((r->>'allowed')::boolean,'first import allowed');
+ perform pg_temp.ok(public.begin_recipe_import()->>'reason'='busy','concurrent import blocked');
+ perform public.end_recipe_import(gen_random_uuid());perform pg_temp.ok(public.begin_recipe_import()->>'reason'='busy','wrong lease cannot unlock');
+ perform public.end_recipe_import((r->>'lease')::uuid);
+ for i in 1..5 loop r:=public.begin_recipe_import();perform pg_temp.ok((r->>'allowed')::boolean,'minute import allowed');perform public.end_recipe_import((r->>'lease')::uuid);end loop;
+ perform pg_temp.ok(public.begin_recipe_import()->>'reason'='limit','seventh import denied');end $$;
+select set_config('request.jwt.claim.sub','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',true);
+select pg_temp.ok((public.begin_recipe_import()->>'allowed')::boolean,'account B independent limit');
+select pg_temp.ok((select count(*)=0 from public.user_recipes),'account B import private');
+set local role anon;
+select set_config('request.jwt.claim.sub','',true);
+select pg_temp.denied('select public.begin_recipe_import()','anonymous import denied');
+select pg_temp.denied('select * from public.recipe_import_limits','anonymous limits hidden');
+rollback;

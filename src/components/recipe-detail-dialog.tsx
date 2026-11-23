@@ -397,6 +397,20 @@ function RecipeDialogContent({
               </li>
             ))}
           </ol>
+          {recipe.source && (
+            <p>
+              원문 출처 ·{" "}
+              <a
+                href={recipe.source.url}
+                aria-label="원본 레시피 열기"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {recipe.source.site || "원본 레시피"}
+              </a>{" "}
+              · {recipe.source.author || "작성자 미확인"}
+            </p>
+          )}
           <details className="recipe-sources">
             <summary>조리 자료와 분량 안내</summary>
             {!privateRecipe && (

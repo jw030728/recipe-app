@@ -73,3 +73,22 @@ it("separates edits and new drafts and deletes expired local content", () => {
   expect(readDraft(s, "a", "new")).toBeNull();
   expect(s.getItem(draftKey("a", "new"))).toBeNull();
 });
+it("recovers imported provenance while incomplete edits remain account isolated", () => {
+  const s = storage();
+  const d = structuredClone(draft);
+  d.draft.source = {
+    url: "https://example.com/recipe",
+    site: "원문",
+    author: "",
+    yield: "3 servings",
+    prepTime: "",
+    cookTime: "",
+  };
+  d.draft.base_servings = 3;
+  writeDraft(s, d);
+  expect(readDraft(s, "a", "new")?.draft).toEqual(d.draft);
+  expect(readDraft(s, "b", "new")).toBeNull();
+  d.draft.source.url = ""; // Editing an incomplete URL must not destroy the recoverable draft.
+  writeDraft(s, d);
+  expect(readDraft(s, "a", "new")?.draft.source?.url).toBe("");
+});
