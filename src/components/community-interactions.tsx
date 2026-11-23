@@ -188,6 +188,7 @@ function InteractionPanel({
                   aria-pressed={state.liked}
                   onClick={() => void write(state.liked ? "unlike" : "like")}
                 >
+                  <span aria-hidden="true">{state.liked ? "♥" : "♡"}</span>{" "}
                   {state.liked ? "좋아요 취소" : "좋아요"}
                 </button>
               </>
