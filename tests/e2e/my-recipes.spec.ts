@@ -458,3 +458,39 @@ test("모바일 메뉴는 작성·수정 중 숨기고 목록에서 복원한다
   await page.getByRole("button", { name: "← 목록으로", exact: true }).click();
   await expect(nav).toBeVisible();
 });
+
+test("홈 탭 이력 뒤 작성 화면의 뒤로가기 취소와 초안 보호", async ({
+  page,
+}) => {
+  await page.addInitScript(() =>
+    Object.defineProperty(window, "navigation", {
+      value: undefined,
+      configurable: true,
+    }),
+  );
+  await login(page);
+  await page.goto("/my-recipes");
+  await page.getByRole("link", { name: "← 레시피 탐색", exact: true }).click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  const nav = page.getByRole("navigation", { name: "모바일 하단 메뉴" });
+  await nav.getByRole("link", { name: "레시피", exact: true }).click();
+  await nav.getByRole("link", { name: "보관함", exact: true }).click();
+  await page
+    .getByRole("navigation", { name: "보관함 메뉴" })
+    .getByRole("link", { name: /내가 작성한 레시피/ })
+    .click();
+  await page
+    .getByRole("button", { name: "새 레시피 작성", exact: true })
+    .click();
+  await page
+    .getByLabel("레시피 이름 *", { exact: true })
+    .fill("탭 이동 후 초안");
+  const cancelled = page.waitForEvent("dialog");
+  page.once("dialog", (d) => d.dismiss());
+  await page.evaluate(() => history.back());
+  await cancelled;
+  await expect(page).toHaveURL(/my-recipes/);
+  await expect(page.getByLabel("레시피 이름 *", { exact: true })).toHaveValue(
+    "탭 이동 후 초안",
+  );
+});
