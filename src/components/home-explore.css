@@ -1,5 +1,5 @@
 .app-shell[data-view="home"] .main-content,
-.app-shell[data-view="recipes"] .main-content {
+.app-shell:is([data-view="recipes"], [data-view="saved"]) .main-content {
   padding-top: 20px;
 }
 .home-welcome.greeting {
@@ -79,43 +79,43 @@
   color: var(--green);
 }
 .app-shell[data-view="home"] .recipe-controls,
-.app-shell[data-view="recipes"] .recipe-controls {
+.app-shell:is([data-view="recipes"], [data-view="saved"]) .recipe-controls {
   gap: 8px;
 }
 .app-shell[data-view="home"] .section-heading p {
   display: none;
 }
 .app-shell[data-view="home"] .section-heading,
-.app-shell[data-view="recipes"] .section-heading {
+.app-shell:is([data-view="recipes"], [data-view="saved"]) .section-heading {
   margin-bottom: 16px;
 }
 .app-shell[data-view="home"] .section-heading h2,
-.app-shell[data-view="recipes"] .section-heading h2 {
+.app-shell:is([data-view="recipes"], [data-view="saved"]) .section-heading h2 {
   font-size: 21px;
 }
 .app-shell[data-view="home"] .recipe-grid,
-.app-shell[data-view="recipes"] .recipe-grid {
+.app-shell:is([data-view="recipes"], [data-view="saved"]) .recipe-grid {
   gap: 16px;
 }
 .app-shell[data-view="home"] .card-visual,
-.app-shell[data-view="recipes"] .card-visual {
+.app-shell:is([data-view="recipes"], [data-view="saved"]) .card-visual {
   height: auto;
   aspect-ratio: 4/3;
 }
 .app-shell[data-view="home"] .card-body h3,
-.app-shell[data-view="recipes"] .card-body h3 {
+.app-shell:is([data-view="recipes"], [data-view="saved"]) .card-body h3 {
   font-size: 17px;
   line-height: 1.45;
   min-height: 50px;
   overflow-wrap: anywhere;
 }
 .app-shell[data-view="home"] .card-body h3 button,
-.app-shell[data-view="recipes"] .card-body h3 button {
+.app-shell:is([data-view="recipes"], [data-view="saved"]) .card-body h3 button {
   min-height: 44px;
   text-align: left;
 }
 .app-shell[data-view="home"] .card-body > p,
-.app-shell[data-view="recipes"] .card-body > p {
+.app-shell:is([data-view="recipes"], [data-view="saved"]) .card-body > p {
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -125,15 +125,15 @@
   line-height: 1.5;
 }
 .app-shell[data-view="home"] .recipe-category,
-.app-shell[data-view="recipes"] .recipe-category {
+.app-shell:is([data-view="recipes"], [data-view="saved"]) .recipe-category {
   font-size: 14px;
 }
 .app-shell[data-view="home"] .save-button,
-.app-shell[data-view="recipes"] .save-button {
+.app-shell:is([data-view="recipes"], [data-view="saved"]) .save-button {
   width: 44px;
   height: 44px;
 }
-.app-shell[data-view="recipes"] .category {
+.app-shell:is([data-view="recipes"], [data-view="saved"]) .category {
   min-width: 44px;
   min-height: 44px;
   font-size: 14px;
@@ -151,31 +151,32 @@
     display: none;
   }
   .app-shell[data-view="home"] .recipe-grid,
-  .app-shell[data-view="recipes"] .recipe-grid {
+  .app-shell:is([data-view="recipes"], [data-view="saved"]) .recipe-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
   }
   .app-shell[data-view="home"] .card-body,
-  .app-shell[data-view="recipes"] .card-body {
+  .app-shell:is([data-view="recipes"], [data-view="saved"]) .card-body {
     padding: 12px;
   }
   .app-shell[data-view="home"] .card-meta,
-  .app-shell[data-view="recipes"] .card-meta {
+  .app-shell:is([data-view="recipes"], [data-view="saved"]) .card-meta {
     flex-wrap: wrap;
     gap: 6px;
     font-size: 12px;
   }
   .app-shell[data-view="home"] .section-kicker,
-  .app-shell[data-view="recipes"] .section-kicker {
+  .app-shell:is([data-view="recipes"], [data-view="saved"]) .section-kicker {
     display: none;
   }
-  .app-shell[data-view="recipes"] .recipe-destinations {
+  .app-shell:is([data-view="recipes"], [data-view="saved"])
+    .recipe-destinations {
     margin-bottom: 16px;
   }
 }
 @media (max-width: 359px) {
   .app-shell[data-view="home"] .recipe-grid,
-  .app-shell[data-view="recipes"] .recipe-grid {
+  .app-shell:is([data-view="recipes"], [data-view="saved"]) .recipe-grid {
     grid-template-columns: 1fr;
   }
   .home-shortcuts {
@@ -184,7 +185,7 @@
 }
 
 .app-shell[data-view="home"] .recipe-section,
-.app-shell[data-view="recipes"] .recipe-section {
+.app-shell:is([data-view="recipes"], [data-view="saved"]) .recipe-section {
   padding-top: 8px;
 }
 .app-shell[data-view="home"] .section-heading > .ui-button {
@@ -207,17 +208,20 @@
   text-decoration: underline;
 }
 .app-shell[data-view="home"] .search-box input,
-.app-shell[data-view="recipes"] .search-box input {
+.app-shell:is([data-view="recipes"], [data-view="saved"]) .search-box input {
   font-size: 16px;
 }
 .app-shell[data-view="home"] .search-box input::placeholder,
-.app-shell[data-view="recipes"] .search-box input::placeholder {
+.app-shell:is([data-view="recipes"], [data-view="saved"])
+  .search-box
+  input::placeholder {
   font-size: 14px;
   color: var(--color-text-secondary);
 }
 .app-shell[data-view="home"] .recommend-explanation,
-.app-shell[data-view="recipes"] .recommend-explanation,
-.app-shell[data-view="recipes"] .result-count {
+.app-shell:is([data-view="recipes"], [data-view="saved"])
+  .recommend-explanation,
+.app-shell:is([data-view="recipes"], [data-view="saved"]) .result-count {
   font-size: 14px;
   color: var(--color-text-secondary);
 }

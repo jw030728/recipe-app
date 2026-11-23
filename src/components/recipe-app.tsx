@@ -63,6 +63,7 @@ import type {
 
 import "./home-explore.css";
 import "./pantry-mobile.css";
+import { LibraryNavigation } from "./library-navigation";
 
 type View = HomeView;
 const categories: (RecipeCategory | "전체")[] = [
@@ -588,22 +589,7 @@ function RecipeAppContent({ recipes, ingredients }: RecipeAppProps) {
             id="recipes"
             aria-labelledby="recipe-heading"
           >
-            {view === "saved" && (
-              <nav className="collection-destinations" aria-label="보관함 메뉴">
-                <Link
-                  className="ui-card"
-                  href="/?view=saved"
-                  aria-current="page"
-                >
-                  <strong>저장한 레시피</strong>
-                  <span>기본·공개 레시피 저장 목록</span>
-                </Link>
-                <Link className="ui-card" href="/my-recipes">
-                  <strong>내가 작성한 레시피</strong>
-                  <span>나만의 레시피 관리 및 새 레시피 작성</span>
-                </Link>
-              </nav>
-            )}
+            {view === "saved" && <LibraryNavigation />}
             {view === "recipes" && (
               <nav
                 className="recipe-destinations"

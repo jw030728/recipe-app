@@ -2,6 +2,7 @@ import { MobileNavigation } from "@/components/mobile-navigation";
 import Script from "next/script";
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import "./mobile-completion.css";
 import { AccountProvider } from "@/components/account-provider";
 
 export const metadata: Metadata = {

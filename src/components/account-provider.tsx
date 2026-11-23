@@ -31,67 +31,81 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
   const [busy, setBusy] = useState(false);
   const [identity, setIdentity] = useState<string | null>(null);
   const generation = useRef(0);
+  const flight = useRef<Promise<void> | null>(null);
   const pending = useRef(false);
   const knownUserId = useRef<string | null>(null);
   const controller = useRef<AbortController | null>(null);
 
   const invalidate = useCallback(() => {
     ++generation.current;
+    flight.current = null;
     controller.current?.abort();
   }, []);
 
-  const refresh = useCallback(async () => {
-    const version = ++generation.current;
-    controller.current?.abort();
-    const abort = new AbortController();
-    controller.current = abort;
-    pending.current = false;
-    setBusy(false);
-    setState(initial); // Do not keep a previous account's data during identity changes.
-    try {
-      createSupabaseBrowserClient(); // Explicitly configured clients only; no silent null.
-    } catch {
-      setState({ status: "guest", data: null, message: "" });
-      return;
-    }
-    const hadSessionCookie = document.cookie
-      .split(";")
-      .some((part) => /^\s*sb-.*-auth-token(?:\.\d+)?=/.test(part));
-    try {
-      const response = await fetch("/api/user-data", {
-        cache: "no-store",
-        signal: abort.signal,
-      });
-      const data = await response.json();
-      if (generation.current !== version) return;
-      if (response.status === 401) {
-        const expired = !!knownUserId.current || hadSessionCookie;
-        knownUserId.current = null;
-        setIdentity(null);
-        setState({
-          status: "guest",
-          data: null,
-          message: expired ? "세션이 만료되었어요. 다시 로그인해 주세요." : "",
-        });
-      } else if (!response.ok)
-        setState({
-          status: "error",
-          data: null,
-          message: data.message || "계정 데이터를 불러오지 못했어요.",
-        });
-      else {
-        knownUserId.current = data.user.id;
-        setIdentity(data.user.id);
-        setState({ status: "authenticated", data, message: "" });
+  const refresh = useCallback((): Promise<void> => {
+    if (flight.current) return flight.current;
+    const task = (async () => {
+      const version = ++generation.current;
+      controller.current?.abort();
+      const abort = new AbortController();
+      controller.current = abort;
+      pending.current = false;
+      setBusy(false);
+      // Keep an already verified identity mounted during background checks.
+      // Auth identity changes invalidate and clear synchronously in the subscription.
+      if (!knownUserId.current) setState(initial);
+      try {
+        createSupabaseBrowserClient(); // Explicitly configured clients only; no silent null.
+      } catch {
+        setState({ status: "guest", data: null, message: "" });
+        return;
       }
-    } catch {
-      if (generation.current === version && !abort.signal.aborted)
-        setState({
-          status: "error",
-          data: null,
-          message: "계정 연결을 확인하지 못했어요. 다시 시도해 주세요.",
+      const hadSessionCookie = document.cookie
+        .split(";")
+        .some((part) => /^\s*sb-.*-auth-token(?:\.\d+)?=/.test(part));
+      try {
+        const response = await fetch("/api/user-data", {
+          cache: "no-store",
+          signal: abort.signal,
         });
-    }
+        const data = await response.json();
+        if (generation.current !== version) return;
+        if (response.status === 401) {
+          const expired = !!knownUserId.current || hadSessionCookie;
+          knownUserId.current = null;
+          setIdentity(null);
+          setState({
+            status: "guest",
+            data: null,
+            message: expired
+              ? "세션이 만료되었어요. 다시 로그인해 주세요."
+              : "",
+          });
+        } else if (!response.ok)
+          setState({
+            status: "error",
+            data: null,
+            message: data.message || "계정 데이터를 불러오지 못했어요.",
+          });
+        else {
+          knownUserId.current = data.user.id;
+          setIdentity(data.user.id);
+          setState({ status: "authenticated", data, message: "" });
+        }
+      } catch {
+        if (generation.current === version && !abort.signal.aborted)
+          setState({
+            status: "error",
+            data: null,
+            message: "계정 연결을 확인하지 못했어요. 다시 시도해 주세요.",
+          });
+      }
+    })();
+    flight.current = task;
+    void task.finally(() => {
+      if (flight.current === task) flight.current = null;
+    });
+    return task;
   }, []);
 
   useEffect(() => {
@@ -101,22 +115,16 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
     try {
       const client = createSupabaseBrowserClient();
       subscription = client.auth.onAuthStateChange((event, session) => {
-        if (
-          event === "INITIAL_SESSION" ||
-          (session?.user.id === knownUserId.current &&
-            (event === "TOKEN_REFRESHED" ||
-              (event === "SIGNED_IN" && pending.current)))
-        )
-          return;
-        if (
+        if (event === "INITIAL_SESSION") return;
+        const changed =
           event === "SIGNED_OUT" ||
-          (session && session.user.id !== knownUserId.current)
-        ) {
+          (!!session && session.user.id !== knownUserId.current);
+        if (changed) {
           knownUserId.current = null;
           setIdentity(null);
-        }
-        invalidate();
-        setState(initial);
+          invalidate();
+          setState(initial);
+        } else if (pending.current) return;
         clearTimeout(timer);
         timer = setTimeout(() => {
           void refresh();
