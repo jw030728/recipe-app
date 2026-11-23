@@ -523,33 +523,36 @@ test("반응 지연 읽기·포커스 중복·연속 쓰기·실패 재시도", 
     .getByRole("button", { name: "좋아요", exact: true })
     .evaluate((el: HTMLButtonElement) => {
       el.click();
-      el.click();
     });
   await expect(
     panel.getByRole("button", { name: "좋아요 취소", exact: true }),
   ).toBeEnabled();
+  await expect(panel).toHaveAttribute("aria-busy", "false");
   expect(posts).toBe(1);
   release();
+  await expect(panel).toHaveAttribute("aria-busy", "false");
   await expect(panel.getByText("좋아요 1개", { exact: true })).toBeVisible();
   await panel.getByRole("button", { name: "좋아요 취소", exact: true }).click();
   await expect(
     panel.getByRole("button", { name: "좋아요", exact: true }),
   ).toBeEnabled();
+  await expect(panel).toHaveAttribute("aria-busy", "false");
   await panel
     .getByRole("button", { name: "＋ 내 레시피에 저장", exact: true })
     .evaluate((el: HTMLButtonElement) => {
-      el.click();
       el.click();
     });
   await expect(
     panel.getByRole("button", { name: "✓ 저장됨 · 저장 해제", exact: true }),
   ).toBeEnabled();
+  await expect(panel).toHaveAttribute("aria-busy", "false");
   await panel
     .getByRole("button", { name: "✓ 저장됨 · 저장 해제", exact: true })
     .click();
   await expect(
     panel.getByRole("button", { name: "＋ 내 레시피에 저장", exact: true }),
   ).toBeEnabled();
+  await expect(panel).toHaveAttribute("aria-busy", "false");
   expect(posts).toBe(4);
   await page.unroute("**/api/community/interactions?*");
   await page.route("**/api/community/interactions?*", (r) =>
@@ -564,6 +567,7 @@ test("반응 지연 읽기·포커스 중복·연속 쓰기·실패 재시도", 
   await expect(
     panel.getByRole("button", { name: "좋아요", exact: true }),
   ).toBeEnabled();
+  await expect(panel).toHaveAttribute("aria-busy", "false");
 });
 
 test("댓글 페이지를 바꾸면 이전 페이지의 늦은 응답을 버린다", async ({
@@ -717,11 +721,10 @@ test("좋아요·저장은 지연 중 즉시 표시하고 실패 시 복원한�
     .getByRole("button", { name: "좋아요", exact: true })
     .evaluate((el: HTMLButtonElement) => {
       el.click();
-      el.click();
     });
   await expect(
     panel.getByRole("button", { name: "좋아요 취소", exact: true }),
-  ).toBeDisabled();
+  ).toBeEnabled();
   await expect(panel.getByText("좋아요 1개", { exact: true })).toBeVisible();
   await expect(
     panel.getByText("서버에 반영 중이에요. 아직 완료되지 않았어요."),
@@ -730,6 +733,7 @@ test("좋아요·저장은 지연 중 즉시 표시하고 실패 시 복원한�
     `PR26 like optimistic visible=${Date.now() - start}ms; server held`,
   );
   release();
+  await expect(panel).toHaveAttribute("aria-busy", "false");
   await expect(
     panel.getByRole("button", { name: "좋아요 취소", exact: true }),
   ).toBeEnabled();
@@ -744,11 +748,12 @@ test("좋아요·저장은 지연 중 즉시 표시하고 실패 시 복원한�
     .click();
   await expect(
     panel.getByRole("button", { name: "저장 선택 · 확인 중", exact: true }),
-  ).toBeDisabled();
+  ).toBeEnabled();
   console.log(
     `PR26 save optimistic visible=${Date.now() - saveStart}ms; server held`,
   );
   release();
+  await expect(panel).toHaveAttribute("aria-busy", "false");
   await expect(
     panel.getByRole("button", { name: "＋ 내 레시피에 저장", exact: true }),
   ).toBeEnabled();
@@ -787,7 +792,13 @@ test("버튼 반응 측정: POST 500ms·재조회 200ms 지연", async ({ page }
                 const now = performance.now();
                 if (!visible && el.getAttribute("aria-pressed") === "true")
                   visible = now - start;
-                if (visible && !el.disabled)
+                if (
+                  visible &&
+                  el
+                    .closest(".community-reactions")
+                    ?.getAttribute("aria-busy") !== "true" &&
+                  !el.disabled
+                )
                   return resolve({ visible, settled: now - start });
                 if (now - start > 10000) return reject(Error("sync timeout"));
                 requestAnimationFrame(check);
@@ -800,4 +811,209 @@ test("버튼 반응 측정: POST 500ms·재조회 200ms 지연", async ({ page }
       `PR26 timing ${name}: ${JSON.stringify(result)} (local delayed fixture, rAF DOM observation)`,
     );
   }
+});
+
+test("PR27 버튼별 500ms·2초 지연 반응 및 비활성 시간 측정", async ({
+  page,
+}) => {
+  const a = await login(page);
+  const row = await visibility(page, a, await create(page, a));
+  await login(page, "b@hankki.test");
+  await page.goto(`/recipes/community/${row.id}`);
+  const panel = page.getByRole("region", { name: "레시피 반응과 댓글" });
+  await expect(
+    panel.getByRole("button", { name: "좋아요", exact: true }),
+  ).toBeEnabled();
+  let delay = 500;
+  await page.route("**/api/community/interactions*", async (route) => {
+    await new Promise((r) =>
+      setTimeout(r, route.request().method() === "POST" ? delay : 200),
+    );
+    await route.continue();
+  });
+  for (delay of [500, 2000])
+    for (const kind of ["like", "save"]) {
+      const button =
+        kind === "like"
+          ? panel.getByRole("button", { name: /^좋아요( 취소)?$/ })
+          : panel.locator(".public-save-button");
+      const result = await button.evaluate(
+        (el: HTMLButtonElement) =>
+          new Promise<{ visible: number; settled: number; disabled: number }>(
+            (resolve, reject) => {
+              const start = performance.now(),
+                target = el.getAttribute("aria-pressed") !== "true";
+              let visible = 0,
+                disabled = 0,
+                last = start;
+              el.click();
+              const check = () => {
+                const now = performance.now();
+                if (el.disabled) disabled += now - last;
+                last = now;
+                if (
+                  !visible &&
+                  el.getAttribute("aria-pressed") === String(target)
+                )
+                  visible = now - start;
+                const region = el.closest(".community-reactions")!;
+                const pending = region.hasAttribute("aria-busy")
+                  ? region.getAttribute("aria-busy") === "true"
+                  : el.disabled;
+                if (visible && !pending)
+                  return resolve({ visible, settled: now - start, disabled });
+                if (now - start > 15000) return reject(Error("sync timeout"));
+                requestAnimationFrame(check);
+              };
+              requestAnimationFrame(check);
+            },
+          ),
+      );
+      console.log(`PR27 ${delay}ms ${kind}: ${JSON.stringify(result)}`);
+    }
+});
+
+for (const delay of [500, 2000])
+  test(`PR27 연속 의도·독립 처리 ${delay}ms`, async ({ page }) => {
+    const a = await login(page);
+    const row = await visibility(page, a, await create(page, a));
+    await login(page, "b@hankki.test");
+    await page.goto(`/recipes/community/${row.id}`);
+    const panel = page.getByRole("region", { name: "레시피 반응과 댓글" });
+    await expect(
+      panel.getByRole("button", { name: "좋아요", exact: true }),
+    ).toBeEnabled();
+    const actions: string[] = [];
+    await page.route("**/api/community/interactions", async (route) => {
+      if (route.request().method() !== "POST") return route.continue();
+      const action = route.request().postDataJSON().action;
+      actions.push(action);
+      await new Promise((r) => setTimeout(r, delay));
+      if (delay === 2000 && action === "save")
+        await route.fulfill({ status: 503, json: {} });
+      else await route.continue();
+    });
+    await panel
+      .getByRole("button", { name: "좋아요", exact: true })
+      .evaluate((el: HTMLButtonElement) => {
+        el.click();
+        el.click();
+        el.click();
+      });
+    await panel
+      .locator(".public-save-button")
+      .evaluate((el: HTMLButtonElement) => {
+        el.click();
+        el.click();
+      });
+    await expect(
+      panel.getByRole("button", { name: "좋아요 취소", exact: true }),
+    ).toBeEnabled();
+    await expect(panel.locator(".public-save-button")).toBeEnabled();
+    await expect(panel.locator(".public-save-button")).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+    await expect(panel).toHaveAttribute("aria-busy", "false", {
+      timeout: 15000,
+    });
+    const state = await (
+      await page.request.get(`/api/community/interactions?id=${row.id}`)
+    ).json();
+    expect(state.liked).toBe(true);
+    expect(state.saved).toBe(false);
+    expect(actions.filter((a) => a === "like" || a === "unlike")).toEqual([
+      "like",
+    ]);
+    expect(actions.filter((a) => a === "save" || a === "unsave")).toEqual([
+      "save",
+      "unsave",
+    ]);
+  });
+
+test("PR27 재조회 중 새 취소 의도는 이전 결과에 덮이지 않는다", async ({
+  page,
+}) => {
+  const a = await login(page);
+  const row = await visibility(page, a, await create(page, a));
+  await login(page, "b@hankki.test");
+  await page.goto(`/recipes/community/${row.id}`);
+  const panel = page.getByRole("region", { name: "레시피 반응과 댓글" });
+  await expect(
+    panel.getByRole("button", { name: "좋아요", exact: true }),
+  ).toBeEnabled();
+  let reads = 0,
+    release!: () => void;
+  const gate = new Promise<void>((r) => {
+    release = r;
+  });
+  await page.route("**/api/community/interactions?*", async (route) => {
+    reads++;
+    if (reads === 1) {
+      const old = await route.fetch();
+      await gate;
+      try {
+        await route.fulfill({ response: old });
+      } catch {}
+    } else await route.continue();
+  });
+  await panel.getByRole("button", { name: "좋아요", exact: true }).click();
+  await expect.poll(() => reads).toBe(1);
+  await panel.getByRole("button", { name: "좋아요 취소", exact: true }).click();
+  await expect(panel).toHaveAttribute("aria-busy", "false");
+  release();
+  await expect(panel.getByText("좋아요 0개", { exact: true })).toBeVisible();
+});
+
+test("PR27 계정 변경은 미전송 의도를 폐기하고 이전 사용자 결과를 표시하지 않는다", async ({
+  page,
+}) => {
+  const a = await login(page);
+  const row = await visibility(page, a, await create(page, a));
+  await login(page, "b@hankki.test");
+  await page.goto(`/recipes/community/${row.id}`);
+  const panel = page.getByRole("region", { name: "레시피 반응과 댓글" });
+  await expect(
+    panel.getByRole("button", { name: "좋아요", exact: true }),
+  ).toBeEnabled();
+  let release!: () => void;
+  const gate = new Promise<void>((r) => {
+    release = r;
+  });
+  let writes = 0;
+  await page.route("**/api/community/interactions", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    writes++;
+    await gate;
+    await route.continue();
+  });
+  await panel
+    .getByRole("button", { name: "좋아요", exact: true })
+    .evaluate((el: HTMLButtonElement) => {
+      el.click();
+      el.click();
+    });
+  await expect.poll(() => writes).toBe(1);
+  const other = await context.newPage();
+  await login(other, "a@hankki.test");
+  await page.bringToFront();
+  await expect(panel.locator(".public-save-button")).toHaveCount(0);
+  const response = page.waitForResponse(
+    (r) =>
+      new URL(r.url()).pathname === "/api/community/interactions" &&
+      r.request().method() === "POST",
+  );
+  release();
+  await (await response).finished();
+  await page.goto(`/recipes/community/${row.id}`);
+  await expect(
+    page.getByRole("button", { name: "좋아요", exact: true }),
+  ).toBeVisible();
+  const state = await (
+    await page.request.get(`/api/community/interactions?id=${row.id}`)
+  ).json();
+  expect(state.liked).toBe(false);
+  expect(state.likes).toBe(1);
+  expect(writes).toBe(1);
+  await other.close();
 });
