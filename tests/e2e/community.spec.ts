@@ -981,11 +981,14 @@ test("PR27 계정 변경은 미전송 의도를 폐기하고 이전 사용자 �
     release = r;
   });
   let writes = 0;
+  let committed = false;
   await page.route("**/api/community/interactions", async (route) => {
     if (route.request().method() !== "POST") return route.continue();
     writes++;
+    const response = await route.fetch();
+    committed = true;
     await gate;
-    await route.continue();
+    await route.fulfill({ response });
   });
   await panel
     .getByRole("button", { name: "좋아요", exact: true })
@@ -994,6 +997,7 @@ test("PR27 계정 변경은 미전송 의도를 폐기하고 이전 사용자 �
       el.click();
     });
   await expect.poll(() => writes).toBe(1);
+  await expect.poll(() => committed).toBe(true);
   const other = await context.newPage();
   await login(other, "a@hankki.test");
   await page.bringToFront();
