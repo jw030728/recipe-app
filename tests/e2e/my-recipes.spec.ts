@@ -171,6 +171,19 @@ test("4단계 작성·수정·인분·사진 등록 교체 삭제와 실패 복�
   await expect(
     page.getByRole("dialog").locator(".measurement-value"),
   ).toHaveText("1개 반");
+  for (const width of [320, 360, 390, 430, 768, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    expect(
+      await page
+        .locator(".recipe-dialog")
+        .evaluate((el) => el.scrollWidth <= el.clientWidth),
+    ).toBe(true);
+    await expect(
+      page.getByRole("link", { name: "재료 보기", exact: true }),
+    ).toBeVisible();
+    if (width === 390)
+      await page.screenshot({ path: "/tmp/pr23-private-390.png" });
+  }
   await page.getByRole("combobox", { name: "재료 분량" }).selectOption("4");
   await expect(
     page.getByRole("dialog").locator(".measurement-value"),

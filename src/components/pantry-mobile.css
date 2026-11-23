@@ -1,0 +1,132 @@
+/* Scoped to the refrigerator; leave exploration and account layouts unchanged. */
+.pantry-page .page-heading {
+  margin-bottom: 18px;
+}
+.pantry-page .page-heading .section-kicker {
+  font-size: 12px;
+}
+.pantry-page .page-heading h1 {
+  font-size: 28px;
+  margin: 8px 0;
+}
+.pantry-page .page-heading > p {
+  font-size: 14px;
+  color: var(--color-text-secondary);
+}
+.pantry-page .pantry-layout {
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 0;
+}
+.pantry-page .pantry-panel {
+  padding: 24px;
+  background: var(--surface-card);
+  border-radius: var(--radius-card);
+  min-width: 0;
+}
+.pantry-page .panel-heading {
+  flex-wrap: wrap;
+}
+.pantry-page .panel-heading > span {
+  font-size: 14px;
+  color: var(--color-text-secondary);
+}
+.pantry-page .ingredient-form {
+  margin: 20px 0 16px;
+}
+.pantry-page .ingredient-form label {
+  font-size: 16px;
+}
+.pantry-page .form-hint,
+.pantry-page .form-error {
+  font-size: 14px;
+  line-height: 1.7;
+}
+.pantry-page .input-row {
+  gap: 8px;
+}
+.pantry-page .input-row input {
+  font-size: 16px;
+  min-height: 48px;
+  scroll-margin-block: 100px;
+}
+.pantry-page .input-row button {
+  min-width: 44px;
+  min-height: 48px;
+  flex-shrink: 0;
+}
+.pantry-page .pantry-recommend {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 22px;
+  padding: 16px;
+  border-radius: var(--radius-card);
+  background: var(--surface-selected);
+}
+.pantry-page .pantry-recommend strong {
+  font-size: 16px;
+}
+.pantry-page .pantry-recommend p {
+  margin: 6px 0 0;
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--color-text-secondary);
+}
+.pantry-page .pantry-recommend button {
+  min-height: 48px;
+}
+.pantry-page .ingredient-list {
+  gap: 10px;
+}
+.pantry-page .ingredient-chip {
+  font-size: 16px;
+  min-height: 48px;
+  border-radius: var(--radius-control);
+  color: var(--color-brand);
+}
+.pantry-page .ingredient-chip button {
+  width: 48px;
+  height: 48px;
+  color: var(--color-brand);
+}
+.pantry-page .pantry-empty {
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-card);
+  font-size: 16px;
+  line-height: 1.8;
+  padding: 24px 16px;
+  color: var(--color-text-secondary);
+}
+@media (max-width: 767px) {
+  .pantry-page .pantry-panel {
+    padding: 18px 14px;
+  }
+  .pantry-page .pantry-recommend {
+    padding: 14px;
+  }
+  .pantry-page .pantry-recommend button {
+    width: 100%;
+    justify-content: center;
+  }
+  .pantry-page .input-row > .primary-button {
+    padding-inline: 12px;
+    gap: 4px;
+  }
+}
+.pantry-page .pantry-feedback {
+  padding: 12px 14px;
+  border-radius: var(--radius-control);
+  background: var(--surface-selected);
+  color: var(--color-brand);
+  font-size: 14px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+.pantry-page .ingredient-suggestions {
+  max-height: min(260px, 40dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}

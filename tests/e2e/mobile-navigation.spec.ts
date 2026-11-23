@@ -45,7 +45,7 @@ test("5개 모바일 메뉴·URL 직접 진입·뒤로가기와 보관함 경로
   ).toHaveAttribute("aria-current", "page");
   await nav.getByRole("link", { name: "냉장고", exact: true }).click();
   await expect(
-    page.getByRole("heading", { name: "내 냉장고", exact: true }),
+    page.getByRole("heading", { name: "나의 냉장고", exact: true }),
   ).toBeVisible();
   await page.goBack();
   await expect(
@@ -102,7 +102,7 @@ test("5개 모바일 메뉴·URL 직접 진입·뒤로가기와 보관함 경로
   }
   await page.goto("/?view=pantry");
   await expect(
-    page.getByRole("heading", { name: "내 냉장고", exact: true }),
+    page.getByRole("heading", { name: "나의 냉장고", exact: true }),
   ).toBeVisible();
   await page.getByRole("combobox", { name: "재료 추가", exact: true }).focus();
   await page.evaluate(() => {
@@ -120,6 +120,6 @@ test("5개 모바일 메뉴·URL 직접 진입·뒤로가기와 보관함 경로
   await expect(nav).toBeVisible();
   await page.reload();
   await expect(
-    page.getByRole("heading", { name: "내 냉장고", exact: true }),
+    page.getByRole("heading", { name: "나의 냉장고", exact: true }),
   ).toBeVisible();
 });

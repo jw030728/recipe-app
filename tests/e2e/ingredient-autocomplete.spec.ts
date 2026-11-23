@@ -98,7 +98,7 @@ test("Escape·바깥 클릭으로 닫고 추천 없는 재료도 직접 등록�
   await expect(input).not.toHaveAttribute("aria-activedescendant");
   await input.press("ArrowDown");
   await expect(page.getByRole("listbox")).toBeVisible();
-  await page.getByRole("heading", { name: "내 냉장고", exact: true }).click();
+  await page.getByRole("heading", { name: "나의 냉장고", exact: true }).click();
   await expect(page.getByRole("listbox")).toHaveCount(0);
   await input.fill("");
   await expect(page.getByRole("listbox")).toHaveCount(0);
