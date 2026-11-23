@@ -1,7 +1,8 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { useAccount } from "./account-provider";
+import { LatestRequest } from "@/features/community/latest-request";
 import type { InteractionState } from "@/features/community/interactions";
 export function CommunityInteractions({
   id,
@@ -37,44 +38,52 @@ function InteractionPanel({
 }) {
   const [state, setState] = useState<InteractionState | null>(null),
     [offset, setOffset] = useState(0),
-    [revision, setRevision] = useState(0),
     [body, setBody] = useState(""),
     [message, setMessage] = useState(""),
     [busy, setBusy] = useState(false);
+  const reader = useRef<LatestRequest<InteractionState> | null>(null);
+  const writing = useRef(false);
+  const mounted = useRef(false);
   useEffect(() => {
-    let active = true;
-    const controller = new AbortController();
-    const load = async () => {
-      try {
+    mounted.current = true;
+    const request = new LatestRequest<InteractionState>(
+      async (signal) => {
         const r = await fetch(
           `/api/community/interactions?id=${id}&offset=${offset}`,
-          { cache: "no-store", signal: controller.signal },
+          { cache: "no-store", signal },
         );
-        if (!r.ok) throw Error("반응을 불러오지 못했어요.");
-        const data = await r.json();
-        if (active) {
-          setState(data);
-          setMessage("");
-        }
-      } catch {
-        if (active) {
-          setState(null);
-          setMessage("반응을 불러오지 못했어요.");
-        }
-      }
+        if (!r.ok) throw Error();
+        return r.json();
+      },
+      (data) => {
+        setState(data);
+        setMessage("");
+      },
+      () => {
+        setState(null);
+        setMessage("반응을 불러오지 못했어요. 다시 시도해 주세요.");
+      },
+    );
+    reader.current = request;
+    const load = () => {
+      if (!writing.current) void request.refresh();
     };
-    void load();
-    const timer = setInterval(() => void load(), 30000);
+    load();
+    const timer = setInterval(load, 30000);
     window.addEventListener("focus", load);
     return () => {
-      active = false;
-      controller.abort();
+      mounted.current = false;
+      request.invalidate();
       clearInterval(timer);
       window.removeEventListener("focus", load);
     };
-  }, [id, offset, revision]);
+  }, [id, offset]);
   async function write(action: string, comment?: string) {
+    if (writing.current || !mounted.current) return;
+    writing.current = true;
+    reader.current?.invalidate();
     setBusy(true);
+    let failure = "";
     try {
       const r = await fetch("/api/community/interactions", {
         method: "POST",
@@ -83,14 +92,23 @@ function InteractionPanel({
       });
       if (!r.ok)
         throw Error("처리하지 못했어요. 로그인과 공개 상태를 확인해 주세요.");
+      if (!mounted.current) return;
       if (action === "save" || action === "unsave")
         window.dispatchEvent(new Event("hankki:saved-changed"));
       if (action === "comment") setBody("");
-      setRevision((v) => v + 1);
-    } catch (e) {
-      setMessage((e as Error).message);
+    } catch {
+      failure =
+        "처리 결과를 확인하지 못했어요. 로그인과 공개 상태를 확인한 뒤 다시 시도해 주세요.";
     } finally {
-      setBusy(false);
+      if (mounted.current) {
+        // Reconcile after success or ambiguous failure; retain the write lock until this read settles.
+        await reader.current?.refresh();
+        if (mounted.current) {
+          if (failure) setMessage(failure);
+          setBusy(false);
+        }
+      }
+      writing.current = false;
     }
   }
   if (compact)
@@ -191,13 +209,19 @@ function InteractionPanel({
           <div className="reaction-actions">
             <button
               disabled={!offset || busy}
-              onClick={() => setOffset(Math.max(0, offset - 20))}
+              onClick={() => {
+                setState(null);
+                setOffset(Math.max(0, offset - 20));
+              }}
             >
               이전 댓글
             </button>
             <button
               disabled={state.comments.length < 20 || busy}
-              onClick={() => setOffset(offset + 20)}
+              onClick={() => {
+                setState(null);
+                setOffset(offset + 20);
+              }}
             >
               다음 댓글
             </button>
@@ -209,7 +233,13 @@ function InteractionPanel({
       {message && (
         <p role="status">
           {message}{" "}
-          <button onClick={() => setRevision((v) => v + 1)}>다시 시도</button>
+          <button
+            onClick={() => {
+              if (!writing.current) void reader.current?.refresh();
+            }}
+          >
+            다시 시도
+          </button>
         </p>
       )}
     </section>

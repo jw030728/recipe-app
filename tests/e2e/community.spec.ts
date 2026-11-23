@@ -482,3 +482,137 @@ test("좋아요·댓글·저장과 익명 읽기 및 비공개 차단", async ({
     await context.close();
   }
 });
+
+test("반응 지연 읽기·포커스 중복·연속 쓰기·실패 재시도", async ({ page }) => {
+  const a = await login(page);
+  const row = await visibility(page, a, await create(page, a));
+  await login(page, "b@hankki.test");
+  await page.goto(`/recipes/community/${row.id}`);
+  const panel = page.getByRole("region", { name: "레시피 반응과 댓글" });
+  await expect(
+    panel.getByRole("button", { name: "좋아요", exact: true }),
+  ).toBeVisible();
+  let release!: () => void;
+  const gate = new Promise<void>((r) => {
+    release = r;
+  });
+  let reads = 0,
+    posts = 0;
+  await page.route("**/api/community/interactions?*", async (route) => {
+    reads++;
+    if (reads === 1) {
+      const old = await route.fetch();
+      await gate;
+      try {
+        await route.fulfill({ response: old });
+      } catch {}
+    } else await route.continue();
+  });
+  page.on("request", (r) => {
+    if (
+      new URL(r.url()).pathname === "/api/community/interactions" &&
+      r.method() === "POST"
+    )
+      posts++;
+  });
+  await page.evaluate(() => {
+    for (let i = 0; i < 5; i++) window.dispatchEvent(new Event("focus"));
+  });
+  await expect.poll(() => reads).toBe(1);
+  await panel
+    .getByRole("button", { name: "좋아요", exact: true })
+    .evaluate((el: HTMLButtonElement) => {
+      el.click();
+      el.click();
+    });
+  await expect(
+    panel.getByRole("button", { name: "좋아요 취소", exact: true }),
+  ).toBeEnabled();
+  expect(posts).toBe(1);
+  release();
+  await expect(panel.getByText("좋아요 1개", { exact: true })).toBeVisible();
+  await panel.getByRole("button", { name: "좋아요 취소", exact: true }).click();
+  await expect(
+    panel.getByRole("button", { name: "좋아요", exact: true }),
+  ).toBeEnabled();
+  await panel
+    .getByRole("button", { name: "＋ 내 레시피에 저장", exact: true })
+    .evaluate((el: HTMLButtonElement) => {
+      el.click();
+      el.click();
+    });
+  await expect(
+    panel.getByRole("button", { name: "✓ 저장됨 · 저장 해제", exact: true }),
+  ).toBeEnabled();
+  await panel
+    .getByRole("button", { name: "✓ 저장됨 · 저장 해제", exact: true })
+    .click();
+  await expect(
+    panel.getByRole("button", { name: "＋ 내 레시피에 저장", exact: true }),
+  ).toBeEnabled();
+  expect(posts).toBe(4);
+  await page.unroute("**/api/community/interactions?*");
+  await page.route("**/api/community/interactions?*", (r) =>
+    r.fulfill({ status: 503, json: {} }),
+  );
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(
+    panel.getByRole("button", { name: "다시 시도", exact: true }),
+  ).toBeVisible();
+  await page.unroute("**/api/community/interactions?*");
+  await panel.getByRole("button", { name: "다시 시도", exact: true }).click();
+  await expect(
+    panel.getByRole("button", { name: "좋아요", exact: true }),
+  ).toBeEnabled();
+});
+
+test("댓글 페이지를 바꾸면 이전 페이지의 늦은 응답을 버린다", async ({
+  page,
+}) => {
+  const a = await login(page);
+  const row = await visibility(page, a, await create(page, a));
+  let phase = 0;
+  let release!: () => void;
+  const gate = new Promise<void>((r) => {
+    release = r;
+  });
+  await page.route("**/api/community/interactions?*", async (route) => {
+    const offset = Number(
+      new URL(route.request().url()).searchParams.get("offset"),
+    );
+    const delayed = phase === 1 && offset === 0;
+    if (delayed) await gate;
+    const comments = Array.from({ length: offset === 0 ? 20 : 1 }, (_, i) => ({
+      id: `00000000-0000-4000-8000-${String(offset + i).padStart(12, "0")}`,
+      author: "테스트 작성자",
+      body: offset === 0 ? `첫 페이지 ${i}` : "두 번째 페이지 댓글",
+      createdAt: new Date().toISOString(),
+      mine: false,
+    }));
+    try {
+      await route.fulfill({
+        json: {
+          likes: 0,
+          liked: false,
+          saved: false,
+          ownRecipe: true,
+          comments,
+        },
+      });
+    } catch {}
+  });
+  await page.goto(`/recipes/community/${row.id}`);
+  const panel = page.getByRole("region", { name: "레시피 반응과 댓글" });
+  await expect(panel.getByText("첫 페이지 0", { exact: true })).toBeVisible();
+  phase = 1;
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await panel.getByRole("button", { name: "다음 댓글", exact: true }).click();
+  await expect(
+    panel.getByText("두 번째 페이지 댓글", { exact: true }),
+  ).toBeVisible();
+  release();
+  await expect(panel.getByText("첫 페이지 0", { exact: true })).toHaveCount(0);
+  phase = 2;
+  await panel.getByRole("button", { name: "이전 댓글", exact: true }).click();
+  await expect(panel.getByText("첫 페이지 0", { exact: true })).toBeVisible();
+});
