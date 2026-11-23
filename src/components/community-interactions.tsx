@@ -55,6 +55,7 @@ function InteractionPanel({
   const checkVersion = useRef(0);
   const [commentBusy, setCommentBusy] = useState(false);
   const failure = useRef("");
+  const laneErrors = useRef<Partial<Record<Lane, string>>>({});
   const saveChanged = useRef(false);
   const shown = state
     ? {
@@ -101,8 +102,9 @@ function InteractionPanel({
     );
     desired.current = { ...desired.current, [lane]: value };
     setIntent(desired.current);
-    failure.current = "";
-    setMessage("");
+    delete laneErrors.current[lane];
+    failure.current = Object.values(laneErrors.current).join(" ");
+    setMessage(failure.current);
     ++checkVersion.current;
     reconciling.current = false;
     reader.current?.invalidate();
@@ -161,8 +163,11 @@ function InteractionPanel({
         },
         (failed) => {
           if (failed)
-            failure.current =
-              "처리 결과를 확인하지 못했어요. 실제 상태를 다시 확인합니다. 다시 시도해 주세요.";
+            laneErrors.current[lane] =
+              `${lane === "like" ? "좋아요" : "저장"} 처리 결과를 확인하지 못했어요. 실제 상태를 다시 확인합니다. 다시 시도해 주세요.`;
+          else delete laneErrors.current[lane];
+          failure.current = Object.values(laneErrors.current).join(" ");
+          setMessage(failure.current);
           void reconcile();
         },
       );
@@ -192,7 +197,7 @@ function InteractionPanel({
     if (writing.current || !mounted.current) return;
     commentWriting.current = true;
     setCommentBusy(true);
-    failure.current = "";
+    failure.current = Object.values(laneErrors.current).join(" ");
     reader.current?.invalidate();
     status();
     let writeFailure = "";
@@ -212,7 +217,9 @@ function InteractionPanel({
     } finally {
       commentWriting.current = false;
       if (mounted.current) {
-        failure.current = writeFailure;
+        failure.current = [...Object.values(laneErrors.current), writeFailure]
+          .filter(Boolean)
+          .join(" ");
         setCommentBusy(false);
         await reconcile();
       }

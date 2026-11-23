@@ -1022,3 +1022,45 @@ test("PR27 계정 변경은 미전송 의도를 폐기하고 이전 사용자 �
   expect(writes).toBe(1);
   await other.close();
 });
+
+test("PR27 저장의 새 의도가 좋아요 실패 안내를 지우지 않는다", async ({
+  page,
+}) => {
+  const a = await login(page);
+  const row = await visibility(page, a, await create(page, a));
+  await login(page, "b@hankki.test");
+  await page.goto(`/recipes/community/${row.id}`);
+  const panel = page.getByRole("region", { name: "레시피 반응과 댓글" });
+  await expect(
+    panel.getByRole("button", { name: "좋아요", exact: true }),
+  ).toBeEnabled();
+  let release!: () => void;
+  const gate = new Promise<void>((r) => {
+    release = r;
+  });
+  await page.route("**/api/community/interactions", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    if (route.request().postDataJSON().action === "like")
+      await route.fulfill({ status: 503, json: {} });
+    else {
+      await gate;
+      await route.continue();
+    }
+  });
+  await panel.getByRole("button", { name: "좋아요", exact: true }).click();
+  await panel.locator(".public-save-button").click();
+  await expect(
+    panel.getByRole("status").filter({ hasText: "좋아요 처리 결과" }),
+  ).toBeVisible();
+  await panel.locator(".public-save-button").click();
+  release();
+  await expect(panel).toHaveAttribute("aria-busy", "false");
+  await expect(
+    panel.getByRole("status").filter({ hasText: "좋아요 처리 결과" }),
+  ).toBeVisible();
+  const state = await (
+    await page.request.get(`/api/community/interactions?id=${row.id}`)
+  ).json();
+  expect(state.liked).toBe(false);
+  expect(state.saved).toBe(false);
+});
