@@ -967,6 +967,7 @@ test("PR27 재조회 중 새 취소 의도는 이전 결과에 덮이지 않는�
 
 test("PR27 계정 변경은 미전송 의도를 폐기하고 이전 사용자 결과를 표시하지 않는다", async ({
   page,
+  context,
 }) => {
   const a = await login(page);
   const row = await visibility(page, a, await create(page, a));
