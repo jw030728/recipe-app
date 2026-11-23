@@ -507,3 +507,172 @@ test("홈 탭 이력 뒤 작성 화면의 뒤로가기 취소와 초안 보호",
     "탭 이동 후 초안",
   );
 });
+
+test("URL 가져오기 미리보기·편집·초안 복구·실패 재시도·비공개 저장·원문과 인분 보존", async ({
+  page,
+  browser,
+}) => {
+  // External HTTP is mocked here; real parser + editor/save/auth fixture are used.
+  const { extractRecipe } =
+    await import("../../src/features/recipe-import/extract");
+  const url = "https://example.com/egg";
+  const result = extractRecipe(
+    `<script type="application/ld+json">${JSON.stringify({
+      "@type": "Recipe",
+      name: "가져온 계란 요리",
+      recipeYield: "3 servings",
+      author: { name: "원작자" },
+      recipeIngredient: ["계란 3개"],
+      recipeInstructions: [{ "@type": "HowToStep", text: "달걀을 익혀요." }],
+    })}</script>`,
+    url,
+  );
+  await login(page);
+  const user = (await (await page.request.get("/api/user-data")).json()).user;
+  expect(
+    (
+      await page.request.post("/api/recipe-import", {
+        headers: { Origin: origin },
+        data: { url: "http://127.0.0.1", expectedUserId: user.id },
+      })
+    ).status(),
+  ).toBe(400);
+  let attempts = 0;
+  await page.route("**/api/recipe-import", async (route) => {
+    attempts++;
+    await route.fulfill({
+      status: attempts === 1 ? 422 : 200,
+      json: attempts === 1 ? { message: "테스트 가져오기 실패" } : result,
+    });
+  });
+  await page.goto("/my-recipes");
+  await page
+    .getByRole("button", { name: "링크로 레시피 가져오기", exact: true })
+    .click();
+  await page.getByLabel("레시피 URL", { exact: true }).fill(url);
+  await page.getByRole("button", { name: "가져오기", exact: true }).click();
+  await expect(page.locator(".recipe-import").getByRole("alert")).toContainText(
+    "테스트 가져오기 실패",
+  );
+  await page.getByRole("button", { name: "가져오기", exact: true }).click();
+  const preview = page.getByRole("region", { name: "가져온 레시피 미리보기" });
+  await expect(preview).toContainText("3인분");
+  await expect(preview).toContainText("계란 3개 → 달걀 / 3 개");
+  for (const width of [320, 360, 390, 430, 768, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+    if (width === 390)
+      await page.screenshot({
+        path: "/tmp/pr28-import-preview-390.png",
+        fullPage: true,
+      });
+  }
+  const before = await (await page.request.get("/api/my-recipes")).json();
+  expect(before.recipes).toHaveLength(0); // Preview must not save anything.
+  await page
+    .getByRole("button", { name: "확인하고 편집하기", exact: true })
+    .click();
+  await expect(
+    page.getByRole("combobox", { name: "기준 인분 *", exact: true }),
+  ).toHaveValue("3");
+  await expect(
+    page.getByRole("status").filter({ hasText: "이 기기에 임시 저장했어요" }),
+  ).toBeVisible();
+  page.once("dialog", (d) => d.accept());
+  await page.reload();
+  await page
+    .getByRole("button", { name: "새 레시피 작성", exact: true })
+    .click();
+  await page.getByRole("button", { name: "이어서 작성", exact: true }).click();
+  await expect(page.getByLabel("레시피 이름 *", { exact: true })).toHaveValue(
+    "가져온 계란 요리",
+  );
+  await page
+    .getByLabel("레시피 이름 *", { exact: true })
+    .fill("수정한 가져온 요리");
+  await expect(page.getByLabel("원본 URL", { exact: true })).toHaveValue(url);
+  await next(page);
+  await expect(
+    page.getByText("요리 종류를 선택해 주세요.", { exact: true }),
+  ).toBeVisible();
+  await page
+    .getByRole("combobox", { name: "요리 종류 *", exact: true })
+    .selectOption("한식");
+  await page
+    .getByRole("combobox", { name: "난이도 *", exact: true })
+    .selectOption("초보");
+  await page.route("**/api/my-recipes", async (route) => {
+    if (route.request().method() === "POST")
+      await route.fulfill({
+        status: 503,
+        json: { message: "저장 실패 테스트" },
+      });
+    else await route.continue();
+  });
+  await finish(page);
+  await expect(page.locator(".my-notice")).toContainText("저장 실패 테스트");
+  await step(page, 1);
+  await expect(page.getByLabel("레시피 이름 *", { exact: true })).toHaveValue(
+    "수정한 가져온 요리",
+  );
+  await page.unroute("**/api/my-recipes");
+  await finish(page);
+  await expect(page.locator(".my-notice")).toContainText("레시피를 저장했어요");
+  const { recipes } = await (await page.request.get("/api/my-recipes")).json();
+  expect(recipes).toHaveLength(1);
+  expect(recipes[0].document.source.url).toBe(url);
+  expect(recipes[0].document.base_servings).toBe(3);
+  expect(
+    (
+      await page.request.post("/api/my-recipes/visibility", {
+        headers: { Origin: origin },
+        data: {
+          expectedUserId: user.id,
+          id: recipes[0].id,
+          revision: recipes[0].revision,
+          visibility: "public",
+        },
+      })
+    ).status(),
+  ).toBe(403);
+  await expect(
+    page.getByRole("button", {
+      name: "가져온 레시피 · 비공개 전용",
+      exact: true,
+    }),
+  ).toBeDisabled();
+  await page.reload();
+  await page.getByRole("button", { name: "상세 보기", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(
+    dialog.getByRole("link", { name: "원본 레시피 열기" }),
+  ).toHaveAttribute("href", url);
+  for (const n of [1, 2, 4]) {
+    await dialog
+      .getByRole("combobox", { name: "재료 분량" })
+      .selectOption(String(n));
+    await expect(dialog.locator(".measurement-value")).toHaveText(`${n}개`);
+  }
+  await page.getByRole("button", { name: "레시피 닫기" }).click();
+  await page
+    .getByRole("button", { name: "링크로 레시피 가져오기", exact: true })
+    .click();
+  await page.getByLabel("레시피 URL", { exact: true }).fill(url);
+  await expect(
+    page.getByRole("status").filter({ hasText: "같은 출처 URL" }),
+  ).toBeVisible();
+  const other = await browser.newContext();
+  try {
+    const b = await other.newPage();
+    await login(b, "b@hankki.test");
+    expect(
+      (await (await b.request.get(`${origin}/api/my-recipes`)).json()).recipes,
+    ).toHaveLength(0);
+  } finally {
+    await other.close();
+  }
+});

@@ -41,7 +41,7 @@ describe("private recipe contract", () => {
   it("validates required fields and limits", () => {
     expect(() => validateDraft(newDraft())).toThrow();
     for (const patch of [
-      { base_servings: 3 },
+      { base_servings: 0 },
       { title: "x".repeat(101) },
       { minutes: "-1" },
       { ingredients: [] },

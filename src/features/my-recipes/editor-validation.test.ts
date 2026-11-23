@@ -36,3 +36,11 @@ it.each(["0.5", "1~2", "약간", "적당량", "취향껏"])(
     expect(validateDraft(d).ingredients[0].name).toBe("달걀");
   },
 );
+
+it("requires the user to review missing imported category and difficulty", () => {
+  const d = { ...newDraft(), category: "", difficulty: "" };
+  expect(editorErrors(d)).toMatchObject({
+    category: "요리 종류를 선택해 주세요.",
+    difficulty: "난이도를 선택해 주세요.",
+  });
+});

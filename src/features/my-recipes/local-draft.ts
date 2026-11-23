@@ -66,6 +66,17 @@ export function readDraft(
       !shape(d.draft, newDraft())
     )
       return null;
+    if (
+      d.draft.source &&
+      ["url", "site", "author", "yield", "prepTime", "cookTime"].some(
+        (k) =>
+          typeof (d.draft.source as unknown as Record<string, unknown>)[k] !==
+            "string" ||
+          String((d.draft.source as unknown as Record<string, unknown>)[k])
+            .length > 2048,
+      )
+    )
+      return null;
     return d;
   } catch {
     return null;

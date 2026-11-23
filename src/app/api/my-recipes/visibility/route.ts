@@ -68,6 +68,11 @@ export async function POST(request: NextRequest) {
         { message: "다른 창에서 수정됐어요. 새로고침 후 확인해 주세요." },
         409,
       );
+    if (input.visibility === "public" && row.document.source)
+      return json(
+        { message: "링크로 가져온 레시피는 현재 비공개로만 보관할 수 있어요." },
+        403,
+      );
     let path: string | null = null;
     if (input.visibility === "public" && row.photo_path) {
       const original = await client.storage

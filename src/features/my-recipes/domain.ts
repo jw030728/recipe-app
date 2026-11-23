@@ -1,6 +1,7 @@
 import type { Recipe, HeatLevel, IngredientUnit } from "../recipes/types";
 import { createIngredientDictionary } from "../ingredients/dictionary";
 import { localIngredients } from "../ingredients/data/local-ingredients";
+import { importSource, type ImportSource } from "../recipe-import/source";
 const dictionary = createIngredientDictionary(localIngredients);
 export const units = [
   "",
@@ -40,6 +41,7 @@ export type DraftStep = {
   caution: string;
 };
 export type RecipeDraft = {
+  source?: ImportSource;
   title: string;
   description: string;
   category: string;
@@ -119,7 +121,12 @@ export function validateDraft(input: unknown): RecipeDraft {
     !["한식", "일식", "중식", "양식", "동남아", "간단요리", "기타"].includes(
       d.category,
     ) ||
-    ![1, 2, 4].includes(d.base_servings) ||
+    !(
+      typeof d.base_servings === "number" &&
+      Number.isFinite(d.base_servings) &&
+      d.base_servings > 0 &&
+      d.base_servings <= 1000
+    ) ||
     !time(d.minutes) ||
     !["초보", "보통", "숙련"].includes(d.difficulty)
   )
@@ -177,6 +184,7 @@ export function validateDraft(input: unknown): RecipeDraft {
     };
   });
   return {
+    ...(d.source ? { source: importSource(d.source) } : {}),
     title: d.title.trim(),
     description: d.description,
     category: d.category,
@@ -191,6 +199,7 @@ export function toRecipe(row: PrivateRecipe): Recipe {
   const d = validateDraft(row.document);
   return {
     id: `user:${row.id}`,
+    source: d.source,
     title: d.title,
     description: d.description,
     category: d.category as Recipe["category"],
@@ -238,7 +247,13 @@ export function toRecipe(row: PrivateRecipe): Recipe {
     measurementNotes: [
       "큰술 15mL · 작은술 5mL. 컵은 작성 시 선택한 용량 기준입니다.",
     ],
-    adaptationNotes: ["개인이 작성한 비공개 레시피입니다."],
+    adaptationNotes: d.source
+      ? [
+          `출처: ${d.source.site} · ${d.source.author || "작성자 미확인"}`,
+          `원문: ${d.source.url}`,
+          `원문 인분: ${d.source.yield || "미확인"} · 준비 시간: ${d.source.prepTime || "미확인"} · 조리 시간: ${d.source.cookTime || "미확인"}`,
+        ]
+      : ["개인이 작성한 비공개 레시피입니다."],
     sourceIds: [],
     illustration: "rice",
     color: "#edf0e6",
