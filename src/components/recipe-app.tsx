@@ -62,6 +62,7 @@ import type {
 } from "@/features/ingredients/types";
 
 import "./home-explore.css";
+import "./pantry-mobile.css";
 
 type View = HomeView;
 const categories: (RecipeCategory | "전체")[] = [
@@ -241,6 +242,7 @@ function RecipeAppContent({ recipes, ingredients }: RecipeAppProps) {
 
   async function submitIngredient(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setNotice("");
     const result = addIngredient(pantry.value, ingredient, dictionary);
     setFormError(result.error ?? "");
     if (!result.error) {
@@ -255,6 +257,7 @@ function RecipeAppContent({ recipes, ingredients }: RecipeAppProps) {
   }
 
   async function removeIngredient(name: string) {
+    setNotice("");
     if (guest) localPantry.update(pantry.value.filter((item) => item !== name));
     else if (!(await account.mutate({ action: "remove-ingredient", name })))
       return;
@@ -478,8 +481,8 @@ function RecipeAppContent({ recipes, ingredients }: RecipeAppProps) {
           <section className="pantry-page">
             <div className="page-heading">
               <span className="section-kicker">MY LITTLE KITCHEN</span>
-              <h1>내 냉장고</h1>
-              <p>가지고 있는 재료를 알려주세요. 한 끼의 시작이 될 거예요.</p>
+              <h1>나의 냉장고</h1>
+              <p>있는 재료부터, 맛있는 한끼를 찾아봐요.</p>
             </div>
             <div className="pantry-layout">
               <div className="pantry-panel">
@@ -487,7 +490,13 @@ function RecipeAppContent({ recipes, ingredients }: RecipeAppProps) {
                   <h2>
                     <Leaf size={21} /> 보관 중인 재료
                   </h2>
-                  <span>{pantry.value.length} / 50</span>
+                  <span
+                    aria-label={`등록 재료 ${pantry.value.length}개, 최대 50개`}
+                  >
+                    {pantry.ready
+                      ? `${pantry.value.length} / 50개`
+                      : "불러오는 중"}
+                  </span>
                 </div>
                 <form onSubmit={submitIngredient} className="ingredient-form">
                   <label htmlFor="ingredient">재료 추가</label>
@@ -524,7 +533,31 @@ function RecipeAppContent({ recipes, ingredients }: RecipeAppProps) {
                     </p>
                   )}
                 </form>
-                <div className="ingredient-list">
+                {notice && (
+                  <p className="pantry-feedback" role="status">
+                    {notice}
+                  </p>
+                )}
+                <div className="pantry-recommend">
+                  <div>
+                    <strong>냉장고 재료로 뭘 만들까요?</strong>
+                    <p>보유 재료 일치율로 기존 레시피를 정렬해요.</p>
+                  </div>
+                  <button
+                    className="primary-button"
+                    onClick={() => {
+                      navigate("recipes");
+                      setRecommended(true);
+                    }}
+                  >
+                    내 재료로 레시피 찾기 <ArrowRight size={17} />
+                  </button>
+                </div>
+                <div
+                  className="ingredient-list"
+                  role="group"
+                  aria-label="보관 중인 재료"
+                >
                   {pantry.value.map((name) => (
                     <span className="ingredient-chip" key={name}>
                       <Sprout size={16} />
@@ -547,27 +580,6 @@ function RecipeAppContent({ recipes, ingredients }: RecipeAppProps) {
                   </p>
                 )}
               </div>
-              <aside className="pantry-note">
-                <div className="note-art">
-                  <DishIllustration kind="salad" />
-                </div>
-                <h2>있는 재료부터, 맛있게.</h2>
-                <p>재료를 더할수록 나에게 맞는 레시피를 찾기 쉬워져요.</p>
-                <button
-                  className="primary-button"
-                  onClick={() => {
-                    navigate("home");
-                    setRecommended(true);
-                  }}
-                >
-                  내 재료로 레시피 찾기 <ArrowRight size={17} />
-                </button>
-                <small>
-                  재료 일치율로 정렬하는 샘플 추천이에요.
-                  <br />
-                  AI 추천은 앞으로 만날 수 있어요.
-                </small>
-              </aside>
             </div>
           </section>
         ) : (
@@ -779,7 +791,7 @@ function RecipeAppContent({ recipes, ingredients }: RecipeAppProps) {
         </footer>
       </main>
       <p className="sr-only" role="status">
-        {pantry.ready || saved.ready ? notice : ""}
+        {view !== "pantry" && (pantry.ready || saved.ready) ? notice : ""}
       </p>
       {selected && (
         <RecipeDialog

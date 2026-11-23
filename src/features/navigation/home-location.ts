@@ -25,8 +25,9 @@ export function navigateHome(href: string) {
     !(href === "/" || homeViews.some((v) => href === `/?view=${v}`))
   )
     return false;
+  // Let Next.js copy its own router state; do not carry an editor-only history index into new home entries.
   if (location.pathname + location.search !== href)
-    history.pushState(history.state, "", href);
+    history.pushState(null, "", href);
   window.dispatchEvent(new Event(changed));
   return true;
 }

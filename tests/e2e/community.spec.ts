@@ -140,6 +140,21 @@ test("공개 확인·익명 링크·작성자·공유·인분·비공개 철회�
     const dialog = visitor.getByRole("dialog");
     await expect(dialog.getByText("작성자 · 한끼 작성자")).toBeVisible();
     await expect(dialog.locator(".measurement-value")).toHaveText("2개");
+    for (const width of [320, 360, 390, 430, 768, 1280]) {
+      await visitor.setViewportSize({ width, height: 844 });
+      expect(
+        await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth),
+      ).toBe(true);
+      const save = dialog.getByRole("button", {
+        name: "＋ 내 레시피에 저장",
+        exact: true,
+      });
+      const box = await save.boundingBox();
+      expect(box!.width).toBeGreaterThanOrEqual(44);
+      expect(box!.height).toBeGreaterThanOrEqual(44);
+      if (width === 390)
+        await visitor.screenshot({ path: "/tmp/pr23-public-390.png" });
+    }
     await dialog.getByRole("combobox", { name: "재료 분량" }).selectOption("4");
     await expect(dialog.locator(".measurement-value")).toHaveText("4개");
     await dialog.getByRole("button", { name: "공유 링크 복사" }).click();

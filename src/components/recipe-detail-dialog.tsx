@@ -38,6 +38,7 @@ import {
   type ServingSelection,
 } from "@/features/recipes/servings";
 import "./recipe-servings.css";
+import "./recipe-detail-mobile.css";
 
 interface Props {
   initialServings?: ServingSelection;
@@ -193,19 +194,7 @@ function RecipeDialogContent({
           </span>
           <h2 id="detail-title">{recipe.title}</h2>
           <p>{recipe.description}</p>
-          <CookingAssistant
-            authHref={authHref}
-            recipeId={recipe.id}
-            title={recipe.title}
-            servings={selectedServings}
-          />
           {authorName && <p>작성자 · {authorName}</p>}
-          {shareId && (
-            <div className="community-share">
-              <ShareRecipeLink id={shareId} />
-              <CommunityInteractions id={shareId} authHref={authHref} />
-            </div>
-          )}
           <div className="detail-meta">
             <span>
               <Clock3 size={16} />
@@ -246,9 +235,24 @@ function RecipeDialogContent({
             </select>
             <span>원본 기준 {baseServings}인분</span>
           </div>
+          <CookingAssistant
+            authHref={authHref}
+            recipeId={recipe.id}
+            title={recipe.title}
+            servings={selectedServings}
+          />
+          <nav className="detail-sections" aria-label="조리 안내 바로가기">
+            <a href="#recipe-ingredients-heading">재료 보기</a>
+            <a href="#cooking-steps-heading">조리 순서 보기</a>
+          </nav>
+          {shareId && (
+            <div className="community-share">
+              <ShareRecipeLink id={shareId} />
+              <CommunityInteractions id={shareId} authHref={authHref} />
+            </div>
+          )}
           <p id={`${servingsId}-help`} className="form-hint">
-            선택한 인분은 이 화면에서만 사용해요. 다른 레시피를 열거나 다시 열면
-            기준 분량으로 돌아가요. 근사 표시에는 ‘약’을 붙여요.
+            인분 선택은 이 화면에만 적용돼요. 근사 분량에는 ‘약’을 표시해요.
           </p>
           {selectedServings !== baseServings && (
             <p className="recipe-servings-note" role="status">
@@ -268,7 +272,7 @@ function RecipeDialogContent({
               </p>
             </div>
           </div>
-          <h3>
+          <h3 id="recipe-ingredients-heading">
             준비할 재료{" "}
             <span className="serving-label">{selectedServings}인분 전체</span>
           </h3>
