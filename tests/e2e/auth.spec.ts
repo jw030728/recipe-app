@@ -526,10 +526,16 @@ test("동일 계정 느린 재검증은 단일 요청이며 입력·화면을 �
   await page.route("**/api/user-data", (route) =>
     route.fulfill({ status: 401, json: { message: "expired" } }),
   );
-  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-  await expect(
-    page.getByText("세션이 만료되었어요. 다시 로그인해 주세요."),
-  ).toBeVisible();
+  // The first response may still be parsing: a focus during that flight is intentionally coalesced.
+  // Once it settles, a subsequent focus must verify the now-expired session.
+  await expect
+    .poll(async () => {
+      await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+      return page
+        .getByText("세션이 만료되었어요. 다시 로그인해 주세요.")
+        .count();
+    })
+    .toBe(1);
   await expect(page.getByRole("button", { name: "유지재료 삭제" })).toHaveCount(
     0,
   );
